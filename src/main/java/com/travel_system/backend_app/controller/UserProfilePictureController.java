@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.controller;
 
 import com.travel_system.backend_app.annotations.RequireAccess;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.profilePicture.UserProfilePictureService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import java.io.IOException;
 
 @RequestMapping("/profile/picture")
 @RestController
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class UserProfilePictureController {
 
     private final UserProfilePictureService userProfilePictureService;

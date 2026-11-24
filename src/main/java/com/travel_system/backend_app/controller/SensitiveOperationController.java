@@ -5,6 +5,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.security.SensitiveOperationResponseDTO;
 import com.travel_system.backend_app.model.dtos.security.SensitiveOperationReviewDTO;
 import com.travel_system.backend_app.model.dtos.security.SensitiveOperationTokenDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.SensitiveOperationApprovalService;
 import jakarta.validation.Valid;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v1/security/sensitive-operations")
 @RateLimited(RateLimitPolicy.SENSITIVE_OPERATION)
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class SensitiveOperationController {
 
     private final SensitiveOperationApprovalService sensitiveOperationApprovalService;

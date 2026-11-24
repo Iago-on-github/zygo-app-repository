@@ -3,6 +3,7 @@ package com.travel_system.backend_app.controller;
 import com.travel_system.backend_app.annotations.RateLimited;
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.response.SensitiveDataAccessLogResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.SensitiveDataAccessLogService;
 import org.springframework.data.domain.Page;
@@ -22,7 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/sensitive-access-logs")
 @RateLimited(RateLimitPolicy.SENSITIVE_OPERATION)
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class SensitivesAccessLogController {
 
     private final SensitiveDataAccessLogService sensitiveDataAccessLogService;

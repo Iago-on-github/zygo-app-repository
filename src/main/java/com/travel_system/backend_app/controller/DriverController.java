@@ -7,6 +7,7 @@ import com.travel_system.backend_app.model.dtos.request.DriverUpdateDTO;
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.DriverCnhExpirationDTO;
 import com.travel_system.backend_app.model.dtos.response.DriverResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.CnhCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.Shift;
@@ -38,7 +39,7 @@ public class DriverController {
 
     // requisições do admin para drivers
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/all")
     public ResponseEntity<Page<DriverResponseDTO>> getAllDrivers(
             @RequestParam(required = false) String email,
@@ -52,25 +53,25 @@ public class DriverController {
         return ResponseEntity.ok(driverService.getAllDrivers(email, name, lastName, neighborhood, areaOfActivity, shifts, pageable));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/{driverId}")
     public ResponseEntity<DriverResponseDTO> getDriverById(@PathVariable UUID driverId) {
         return ResponseEntity.ok(driverService.getDriverById(driverId));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @PostMapping("/search-by-cpf")
     public ResponseEntity<DriverResponseDTO> getDriverByCpf(@Valid @RequestBody CpfSearchRequestDTO dto) {
         return ResponseEntity.ok(driverService.getDriverByCpf(dto));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @PostMapping("/search-by-cnh")
     public ResponseEntity<DriverResponseDTO> getDriverByCnhNumber(@Valid @RequestBody CnhNumberSearchRequestDTO dto) {
         return ResponseEntity.ok(driverService.getDriverByCnhNumber(dto));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/cnh-expiring")
     public ResponseEntity<List<DriverCnhExpirationDTO>> getDriversWithCnhExpiringSoon(@RequestParam Set<CnhCategory> cnhCategories, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate thresholdDate) {
 
@@ -80,7 +81,7 @@ public class DriverController {
         return ResponseEntity.ok(driverService.getDriversWithCnhExpiringSoon(categories, thresholdDate));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/status")
     public ResponseEntity<Page<DriverResponseDTO>> getDriversByStatus(@RequestParam(required = false) GeneralStatus status, @PageableDefault(size = 15) @SortDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok().body(driverService.getDriversByStatus(status,pageable));
@@ -88,7 +89,7 @@ public class DriverController {
 
     // requisições próprias do driver
 
-    @RequireAccess(AccessScope.REGULARIZATION)
+    @RequireAccess(AccessCategory.OWN_ACCOUNT)
     @GetMapping("/me")
     public ResponseEntity<DriverResponseDTO> getCurrentDriver() {
         DriverResponseDTO loggedDriver = driverService.getCurrentDriver();
@@ -96,7 +97,7 @@ public class DriverController {
         return ResponseEntity.ok().body(loggedDriver);
     }
 
-    @RequireAccess(AccessScope.DOCUMENTS)
+    @RequireAccess(AccessCategory.DOCUMENTS)
     @PatchMapping("/me")
     public ResponseEntity<DriverResponseDTO> updateCurrentDriver(@Valid @RequestBody DriverUpdateDTO driverUpdateDTO) {
         DriverResponseDTO loggedDriver = driverService.updateCurrentDriver(driverUpdateDTO);
@@ -104,7 +105,7 @@ public class DriverController {
         return ResponseEntity.ok().body(loggedDriver);
     }
 
-    @RequireAccess(AccessScope.REGULARIZATION)
+    @RequireAccess(AccessCategory.OWN_ACCOUNT)
     @PatchMapping("/update/status")
     public ResponseEntity<Void> updateDriver(@Valid @RequestBody UpdateStatusDTO entityStatusDTO) {
         driverService.updateDriver(entityStatusDTO);

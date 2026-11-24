@@ -5,6 +5,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.DocumentUploadRequest;
 import com.travel_system.backend_app.model.dtos.response.DocumentDownloadResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.DocumentResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.DocumentStatus;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.HealthDocumentService;
@@ -21,7 +22,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/documents")
-@RequireAccess(AccessScope.DOCUMENTS)
+@RequireAccess(AccessCategory.DOCUMENTS)
 public class HealthDocumentController {
 
     private final HealthDocumentService healthDocumentService;

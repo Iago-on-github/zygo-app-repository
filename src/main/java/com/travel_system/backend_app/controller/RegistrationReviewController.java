@@ -6,6 +6,7 @@ import com.travel_system.backend_app.model.dtos.response.DocumentDownloadRespons
 import com.travel_system.backend_app.model.dtos.response.RequestPhotoResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.TransportRegistrationReviewDTO;
 import com.travel_system.backend_app.model.dtos.response.TransportRegistrationReviewDetailsDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.RegistrationReviewService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -18,7 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/registration/review")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR )
 public class RegistrationReviewController {
 
     private final RegistrationReviewService registrationReviewService;

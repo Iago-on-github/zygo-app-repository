@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.RouteStopReorderRequestDTO;
 import com.travel_system.backend_app.model.dtos.response.StandardRouteResponseDTO;
 import com.travel_system.backend_app.model.dtos.route.AssociateRouteStopToStandardRouteDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.TravelDirection;
 import com.travel_system.backend_app.service.RouteStopAssignmentService;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/route-assignment")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class RouteStopAssignmentController {
     private final RouteStopAssignmentService routeStopAssignmentService;
 

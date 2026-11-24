@@ -5,6 +5,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.HealthConsentRequestDTO;
 import com.travel_system.backend_app.model.dtos.response.HealthConsentResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.HealthConsentTermDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.HealthConsentService;
 import jakarta.validation.Valid;
@@ -17,7 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/health/consent")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class HealthConsentController {
 
     private final HealthConsentService healthConsentService;

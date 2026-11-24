@@ -3,6 +3,7 @@ package com.travel_system.backend_app.controller;
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.*;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.service.CustomerCalendarService;
 import com.travel_system.backend_app.service.CustomerSettingsService;
@@ -29,7 +30,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/customer")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class CustomerController {
 
     private final CustomerProfilePictureService customerProfilePictureService;
@@ -58,13 +59,20 @@ public class CustomerController {
         return ResponseEntity.ok().body(customerSettingsService.getCustomerInfo());
     }
 
+    @PostMapping("settings/timezone")
+    public ResponseEntity<Void> updateTimeZone(@Valid @RequestBody TimeZoneUpdateDTO dto) {
+        customerSettingsService.updateTimeZone(dto);
+
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("settings/contact/update")
     public ResponseEntity<CustomerSettingsResponseDTO> updateMyContact(@Valid @RequestBody CustomerContactUpdateDTO dto) {
         return ResponseEntity.ok().body(customerSettingsService.updateMyContact(dto));
     }
 
     @PatchMapping("/settings/update")
-    public ResponseEntity<CustomerSettingsResponseDTO> updateMySettings(@RequestBody CustomerSettingsUpdateDTO dto) {
+    public ResponseEntity<CustomerSettingsResponseDTO> updateMySettings(@Valid @RequestBody CustomerSettingsUpdateDTO dto) {
         return ResponseEntity.ok().body(customerSettingsService.updateMySettings(dto));
     }
 

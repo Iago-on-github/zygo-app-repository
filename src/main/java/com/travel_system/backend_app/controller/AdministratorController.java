@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.AdministratorUpdateDTO;
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.AdministratorResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.service.AdministratorService;
 import org.springframework.data.domain.Page;
@@ -18,7 +19,7 @@ import javax.validation.Valid;
 
 @RestController
 @RequestMapping("/v1/admins")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class AdministratorController {
 
     private final AdministratorService administratorService;

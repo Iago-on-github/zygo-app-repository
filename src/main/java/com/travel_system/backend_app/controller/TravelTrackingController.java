@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.VehicleLocationRequestDTO;
 import com.travel_system.backend_app.model.dtos.route.LocationPointDTO;
 import com.travel_system.backend_app.model.dtos.route.TravelTrackingSummaryDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.TravelTrackingService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/tracking")
-@RequireAccess(AccessScope.ON_GOING)
+@RequireAccess(AccessCategory.IN_PROGRESS)
 public class TravelTrackingController {
 
     private final TravelTrackingService travelTrackingService;

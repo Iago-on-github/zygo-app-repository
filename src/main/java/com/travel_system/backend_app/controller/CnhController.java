@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.CnhNumberSearchRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.CnhUpdateDTO;
 import com.travel_system.backend_app.model.dtos.response.CnhResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.CnhCategory;
 import com.travel_system.backend_app.service.CnhService;
 import org.springframework.data.domain.Page;
@@ -21,7 +22,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/cnh")
-@RequireAccess(AccessScope.DOCUMENTS)
+@RequireAccess(AccessCategory.DOCUMENTS)
 public class CnhController {
 
     private final CnhService cnhService;

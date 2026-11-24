@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.ownApi.AccessRestrictionSummary;
 import com.travel_system.backend_app.model.dtos.ownApi.RestrictionSubject;
 import com.travel_system.backend_app.model.dtos.ownApi.RestrictionsResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RestrictionLevel;
 import com.travel_system.backend_app.resolvers.RestrictionSubjectResolver;
 import com.travel_system.backend_app.service.AccessRestrictionService;
@@ -21,7 +22,7 @@ import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.
 
 @RestController
 @RequestMapping("/v1/me/restrictions")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class RestrictionController {
 
     private final RestrictionSubjectResolver restrictionSubjectResolver;
@@ -46,11 +47,12 @@ public class RestrictionController {
 
         // se vazio são administradores, plataforma ou contas sem customer
         if (subject.isEmpty()) {
+            System.out.println("DEBUG SUBJECT NULL CONTROLLER");
             return ResponseEntity.ok().body(empty);
         }
 
         AccessRestrictionSummary summary = accessRestrictionService.getSummary(subject.get());
 
-        return ResponseEntity.ok(new RestrictionsResponseDTO(summary.lvl(), summary.restrictions(), summary.blockedScopes()));
+        return ResponseEntity.ok(new RestrictionsResponseDTO(summary.lvl(), summary.restrictions(), summary.blockedCategories()));
     }
 }

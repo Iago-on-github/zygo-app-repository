@@ -6,6 +6,7 @@ import com.travel_system.backend_app.model.dtos.request.ResponsibleAdultUpdateDT
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.ResponsibleAdultResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.StudentResponsibleAdultDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.ResponsibleAdultService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,7 +22,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/responsibles")
-@RequireAccess(AccessScope.REGULARIZATION) // sobrescrito no método para os endpoints gerenciados pelo adm
+@RequireAccess(AccessCategory.OWN_ACCOUNT) // sobrescrito no método para os endpoints gerenciados pelo adm
 public class ResponsibleAdultController {
 
     private final ResponsibleAdultService responsibleAdultService;
@@ -30,7 +31,7 @@ public class ResponsibleAdultController {
         this.responsibleAdultService = responsibleAdultService;
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/all")
     public ResponseEntity<Page<ResponsibleAdultResponseDTO>> getAllResponsibleAdults(
             @RequestParam(required = false) String email,
@@ -42,31 +43,31 @@ public class ResponsibleAdultController {
         return ResponseEntity.ok().body(responsibleAdultService.getAllResponsibleAdults(email, name, lastName, neighborhood, pageable));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/{responsibleAdultId}")
     public ResponseEntity<ResponsibleAdultResponseDTO> getResponsibleAdultById(@PathVariable UUID responsibleAdultId) {
         return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultById(responsibleAdultId));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/name")
     public ResponseEntity<Page<ResponsibleAdultResponseDTO>> getResponsibleAdultByName(@RequestParam String name, @PageableDefault(size = 15) @SortDefault(sort = "name", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultByName(name, pageable));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/search-by-cpf")
     public ResponseEntity<ResponsibleAdultResponseDTO> getResponsibleAdultByCpf(@Valid @RequestBody CpfSearchRequestDTO dto) {
         return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultByCpf(dto));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/student/{studentId}")
     public ResponseEntity<ResponsibleAdultResponseDTO> getResponsibleAdultByStudentId(@PathVariable UUID studentId) {
         return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultByStudentId(studentId));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/students/{responsibleAdultId}")
     public ResponseEntity<Set<StudentResponsibleAdultDTO>> getStudentsByResponsibleAdult(@PathVariable UUID responsibleAdultId) {
         return ResponseEntity.ok().body(responsibleAdultService.getStudentsByResponsibleAdult(responsibleAdultId));

@@ -7,6 +7,7 @@ import com.travel_system.backend_app.model.dtos.security.LoginRequestDTO;
 import com.travel_system.backend_app.model.dtos.security.LoginResponseDTO;
 import com.travel_system.backend_app.model.dtos.security.RefreshTokenResponseDTO;
 import com.travel_system.backend_app.model.dtos.security.UserAccountRegisterDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.AuthService;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,7 @@ import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.
 
 @RestController
 @RequestMapping("/v1/auth")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class AuthController {
 
     private final AuthService authService;

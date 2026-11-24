@@ -3,6 +3,7 @@ package com.travel_system.backend_app.controller;
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.InstitutionResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.service.InstitutionService;
 import com.travel_system.backend_app.model.enums.InstitutionType;
@@ -22,7 +23,7 @@ import java.util.UUID;
 
 @RequestMapping("/v1/institution")
 @RestController
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class InstitutionController {
 
     private final InstitutionService institutionService;

@@ -26,7 +26,7 @@ import java.util.UUID;
 //@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 @RestController
 @RequestMapping("/v1/platform/customers")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class PlatformCustomerController {
 
     private final CustomerService customerService;

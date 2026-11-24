@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.RouteStopStudentUpdateDTO;
 import com.travel_system.backend_app.model.dtos.request.RouteStopStudentsRequestDTO;
 import com.travel_system.backend_app.model.dtos.response.StudentRouteStopAssociateResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.TravelDirection;
 import com.travel_system.backend_app.service.StudentRouteStopService;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/route-stop-students")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class StudentRouteStopController {
     
     private final StudentRouteStopService studentRouteStopService;

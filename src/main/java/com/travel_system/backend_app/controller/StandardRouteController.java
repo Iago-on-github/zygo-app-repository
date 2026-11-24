@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.StandardRouteRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.StandardRouteUpdateDTO;
 import com.travel_system.backend_app.model.dtos.response.StandardRouteResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.TravelDirection;
 import com.travel_system.backend_app.service.StandardRouteService;
@@ -22,7 +23,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/standard-route")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class StandardRouteController {
     private final StandardRouteService standardRouteService;
 

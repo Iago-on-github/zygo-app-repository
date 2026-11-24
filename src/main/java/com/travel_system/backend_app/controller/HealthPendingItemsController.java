@@ -2,6 +2,7 @@ package com.travel_system.backend_app.controller;
 
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.response.HealthPendingItemsResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.OwnerType;
 import com.travel_system.backend_app.service.HealthPendingItemsService;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/pending-items")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.OWN_ACCOUNT)
 public class HealthPendingItemsController {
 
     private final HealthPendingItemsService healthPendingItemsService;
@@ -45,7 +46,7 @@ public class HealthPendingItemsController {
     * endpoints para admin
     * */
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.OWN_ACCOUNT)
     @GetMapping("/admin/{ownerType}/{ownerId}")
     public ResponseEntity<HealthPendingItemsResponseDTO>  getOwnerPendingItems(@PathVariable OwnerType ownerType, @PathVariable UUID ownerId) {
         return ResponseEntity.ok().body(healthPendingItemsService.getOwnerPendingItems(ownerType, ownerId));

@@ -5,6 +5,7 @@ import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.request.VehicleRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.VehicleUpdateDTO;
 import com.travel_system.backend_app.model.dtos.response.VehicleResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.VehicleType;
 import com.travel_system.backend_app.service.VehicleService;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/vehicle")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class VehicleController {
 
     private final VehicleService vehicleService;

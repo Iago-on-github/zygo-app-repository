@@ -6,6 +6,7 @@ import com.travel_system.backend_app.model.dtos.request.ResponsibleAdultLinkRequ
 import com.travel_system.backend_app.model.dtos.request.StudentUpdateDTO;
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.StudentResponseDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.InstitutionType;
 import com.travel_system.backend_app.model.enums.Shift;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/students")
-@RequireAccess(AccessScope.REGULARIZATION) // sobrescrito no método para as requisições p/ apenas adms
+@RequireAccess(AccessCategory.OWN_ACCOUNT) // sobrescrito no método para as requisições p/ apenas adms
 public class StudentController {
 
     private final InstitutionService institutionService;
@@ -36,7 +37,7 @@ public class StudentController {
         this.studentService = studentService;
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/all")
     public ResponseEntity<Page<StudentResponseDTO>> getAllStudents(
             @RequestParam(required = false) String email,
@@ -51,26 +52,26 @@ public class StudentController {
         return ResponseEntity.ok().body(studentService.getAllStudents(email, name, lastName, neighborhood, institutionName, institutionType, shift, pageable));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/institutions/{institutionId}")
     public ResponseEntity<Page<StudentResponseDTO>> getAllStudentsByInstitution(@PathVariable UUID institutionId, @RequestParam(required = false) Set<UUID> courseIds, @PageableDefault(size = 15) Pageable pageable) {
 
         return ResponseEntity.ok().body(studentService.getAllStudentsByInstitution(institutionId, courseIds, pageable));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/{studentId}")
     public ResponseEntity<StudentResponseDTO> getStudentById(@PathVariable UUID studentId) {
         return ResponseEntity.ok(studentService.getStudentById(studentId));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @PostMapping("/search-by-cpf")
     public ResponseEntity<StudentResponseDTO> getStudentByCpf(@Valid @RequestBody CpfSearchRequestDTO dto) {
         return ResponseEntity.ok(studentService.getStudentByCpf(dto.cpf()));
     }
 
-    @RequireAccess(AccessScope.UNRESTRICTED)
+    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping
     public ResponseEntity<Page<StudentResponseDTO>> getStudentsByStatus(@RequestParam(required = false) GeneralStatus status, @PageableDefault(size = 15) @SortDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok().body(studentService.getStudentsByStatus(status, pageable));

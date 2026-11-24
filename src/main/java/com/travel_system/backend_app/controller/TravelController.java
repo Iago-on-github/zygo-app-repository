@@ -4,6 +4,7 @@ import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.TravelPreviewDTO;
 import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.*;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.StudentTravelStatus;
 import com.travel_system.backend_app.service.TravelService;
 import jakarta.validation.Valid;
@@ -17,7 +18,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/travel")
-@RequireAccess(AccessScope.REGULARIZATION)
+@RequireAccess(AccessCategory.TRANSPORT_OPERATIONS)
 public class TravelController {
 
     private final TravelService travelService;
@@ -56,7 +57,7 @@ public class TravelController {
         return ResponseEntity.noContent().build();
     }
 
-    @RequireAccess(AccessScope.TRAVEL_PARTICIPATION)
+    @RequireAccess(AccessCategory.TRAVEL_BOARDING)
     @PostMapping("/{travelId}/join")
     public ResponseEntity<JoinTravelResponseDTO> joinTravel(@PathVariable UUID travelId, Authentication authentication) {
         String studentEmail = authentication.getName(); // email do student logado
@@ -75,7 +76,7 @@ public class TravelController {
         return ResponseEntity.ok().body(travelService.cancelTravel(dto));
     }
 
-    @RequireAccess(AccessScope.ON_GOING)
+    @RequireAccess(AccessCategory.IN_PROGRESS)
     @PostMapping("/{travelId}/leave")
     public ResponseEntity<Void> leaveTravel (@PathVariable UUID travelId, Authentication authentication) {
         String studentEmail = authentication.getName(); // email do student logado
@@ -84,7 +85,7 @@ public class TravelController {
         return ResponseEntity.noContent().build();
     }
 
-    @RequireAccess(AccessScope.ON_GOING)
+    @RequireAccess(AccessCategory.IN_PROGRESS)
     @GetMapping("/activeTrips")
     public ResponseEntity<ActiveStudentTravelDTO> getActiveTravelByStudent(Authentication auth) {
         String studentEmail = auth.getName();

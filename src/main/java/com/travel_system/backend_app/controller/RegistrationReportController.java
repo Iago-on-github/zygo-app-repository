@@ -5,6 +5,7 @@ import com.travel_system.backend_app.model.dtos.response.GraceRegistrationItemDT
 import com.travel_system.backend_app.model.dtos.response.RegistrationDistributionDTO;
 import com.travel_system.backend_app.model.dtos.response.RegistrationSummaryDTO;
 import com.travel_system.backend_app.model.dtos.response.StalledRegistrationItemDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.RegistrationReportService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,7 +17,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/v1/admin/registrations/reports")
-@RequireAccess(AccessScope.UNRESTRICTED)
+@RequireAccess(AccessCategory.ADMINISTRATOR)
 public class RegistrationReportController {
 
     private final RegistrationReportService registrationReportService;
