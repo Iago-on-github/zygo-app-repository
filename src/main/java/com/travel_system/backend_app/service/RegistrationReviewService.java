@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.service;
 
 import com.travel_system.backend_app.config.DocumentStorageProperties;
+import com.travel_system.backend_app.config.constants.GlobalAppConstants;
 import com.travel_system.backend_app.events.documents.DocumentFilesDeletionRequestedEvent;
 import com.travel_system.backend_app.events.documents.ApprovedEvent;
 import com.travel_system.backend_app.events.documents.RejectedEvent;
@@ -8,15 +9,17 @@ import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.interfaces.PrivateStorageService;
 import com.travel_system.backend_app.model.*;
+import com.travel_system.backend_app.model.dtos.ownApi.RegistrationDeadlines;
+import com.travel_system.backend_app.model.dtos.ownApi.RegistrationSettings;
 import com.travel_system.backend_app.model.dtos.request.OwnerBuilt;
 import com.travel_system.backend_app.model.dtos.request.RejectRegistrationDTO;
-import com.travel_system.backend_app.model.dtos.response.DocumentDownloadResponseDTO;
-import com.travel_system.backend_app.model.dtos.response.RequestPhotoResponseDTO;
-import com.travel_system.backend_app.model.dtos.response.TransportRegistrationReviewDTO;
-import com.travel_system.backend_app.model.dtos.response.TransportRegistrationReviewDetailsDTO;
+import com.travel_system.backend_app.model.dtos.response.*;
 import com.travel_system.backend_app.model.enums.*;
+import com.travel_system.backend_app.policy.RegistrationClosurePolicy;
 import com.travel_system.backend_app.repository.*;
 import com.travel_system.backend_app.utils.RegistrationNumberGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,10 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.travel_system.backend_app.policy.RegistrationClosurePolicy.calculateResubmitDate;
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
 
 /*
@@ -38,6 +43,7 @@ import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.
 
 @Service
 public class RegistrationReviewService {
+    private final Logger log = LoggerFactory.getLogger(RegistrationReviewService.class);
 
     private final DocumentStorageProperties documentStorageProperties;
 
@@ -156,7 +162,9 @@ public class RegistrationReviewService {
         // gera log de acesso para operação sensível
         sensitiveDataAccessLogService.record(administrator.getUserAccount().getId(), ownerBuilt, ResourceType.TRANSPORT_REGISTRATION, request.getId(), Action.VIEW, null);
 
-        return buildRegistrationDetailsResponseDTO(request, registration, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt);
+        LocalDate resubmitDate = calculateResubmitDate(registration.getCustomerTerm(), getCurrentCustomer(request.getCustomerId()), customerTimeService.today(request.getCustomerId()));
+
+        return buildRegistrationDetailsResponseDTO(request, registration, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt, resubmitDate);
     }
 
     /*
@@ -288,7 +296,9 @@ public class RegistrationReviewService {
         boolean hasPendingPhoto = request.getPendingPhotoStorageKey() != null;
         boolean hasRegistrationPhoto = registration.getPhotoStorageKey() != null;
 
-        return buildRegistrationDetailsResponseDTO(request, enrollmentUpdate, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt);
+        LocalDate resubmitDate = calculateResubmitDate(registration.getCustomerTerm(), getCurrentCustomer(request.getCustomerId()), customerTimeService.today(request.getCustomerId()));
+
+        return buildRegistrationDetailsResponseDTO(request, enrollmentUpdate, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt, resubmitDate);
     }
 
     /*
@@ -326,14 +336,25 @@ public class RegistrationReviewService {
 
         OwnerBuilt ownerBuilt = buildOwner(registration.getStudentId(), registration.getDriverId());
 
+        /*
+        * calcula o prazo de rejeição apenas para solicitações do tipo renewal
+        * para solicitações initial e update o campo fica nulo, pois a rejeição delas não há um prazo máximo de envio
+        * */
+        LocalDate resubmitDate = null;
+        if (request.getType() == RegistrationRequestType.RENEWAL) {
+            resubmitDate = calculateResubmitDate(registration.getCustomerTerm(), getCurrentCustomer(request.getCustomerId()), customerTimeService.today(request.getCustomerId()));
+        }
+
+        log.info("[resubmitDate] - resubmitDate {}", resubmitDate);
+
         // evento para notificação dos titulares/responsáveis
-        eventPublisher.publishEvent(new RejectedEvent(request.getId(), registration.getId(), request.getCustomerId(), ownerBuilt, dto.rejectionReason()));
+        eventPublisher.publishEvent(new RejectedEvent(request.getId(), registration.getId(), request.getCustomerId(), ownerBuilt, dto.rejectionReason(), resubmitDate));
 
         // sempre será pendente a foto nova pois foi apagada. A atual, se houver, nao muda
         boolean hasPendingPhoto = false;
         boolean hasRegistrationPhoto = registration.getPhotoStorageKey() != null;
 
-        return buildRegistrationDetailsResponseDTO(request, registration, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt);
+        return buildRegistrationDetailsResponseDTO(request, registration, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt, resubmitDate);
     }
 
     private TransportRegistration enrollmentUpdate(RegistrationRequest request, CustomerTerm resolvedCustomerTerm, String registrationNumber) {
@@ -402,7 +423,7 @@ public class RegistrationReviewService {
                 )).toList();
     }
 
-    private TransportRegistrationReviewDetailsDTO buildRegistrationDetailsResponseDTO(RegistrationRequest request, TransportRegistration registration, boolean hasPendingPhoto, boolean hasRegistrationPhoto, OwnerBuilt ownerBuilt) {
+    private TransportRegistrationReviewDetailsDTO buildRegistrationDetailsResponseDTO(RegistrationRequest request, TransportRegistration registration, boolean hasPendingPhoto, boolean hasRegistrationPhoto, OwnerBuilt ownerBuilt, LocalDate resubmitDate) {
         return new TransportRegistrationReviewDetailsDTO(
                 request.getId(),
                 request.getType(),
@@ -411,6 +432,7 @@ public class RegistrationReviewService {
                 request.getReviewedBy(),
                 request.getReviewedAt(),
                 request.getRejectionReason(),
+                resubmitDate,
 
                 request.getIdentityNumber(),
                 request.getIdentityIssuer(),
@@ -476,6 +498,11 @@ public class RegistrationReviewService {
         }
 
         return administrator;
+    }
+
+    private Customer getCurrentCustomer(UUID customerId) {
+        return customerRepository.findById(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
     }
     
     private Instant instant() {

@@ -38,4 +38,7 @@ public class GlobalAppConstants {
     public static final long DAYS_UNTIL_ANONYMIZATION_LIMIT = 30; // usado como base no cálculo com inactivityAt para definir o dia anonimação da conta
     public static final long DAYS_UNTIL_UNASSIGNED_REMOVAL_LIMIT = 90; // usado como base para realizar a desativação de uma conta unassigned
     public static final long REMINDER_DAYS_BEFORE = 3; // usado como parâmetro para envios de notificações e emails X dias antes da ação de fato acontecer
+
+    // registration
+    public static final int RESUBMIT_AFTER_REJECTION_DAYS = 7; // dias para reenviar a renovação após a rejeição (apenas depois de esgotada a carência)
 }

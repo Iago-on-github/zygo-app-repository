@@ -10,6 +10,8 @@ import com.travel_system.backend_app.utils.DateTimeFormats;
 import com.travel_system.backend_app.utils.FirebaseNotificationSender;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -93,18 +95,25 @@ public class RegistrationDocumentNotificationService {
         SystemNotificationAudience specificUserAccount = SystemNotificationAudience.SPECIFIC_USER_ACCOUNT;
 
         String reason = dto.rejectionReason();
-        if (reason.length() > 30) {
-            reason = dto.rejectionReason().substring(30) + "...";
+
+        if (reason != null && reason.length() > 30) {
+            reason = reason.substring(0, 30) + "...";
         }
 
         String title = "Atualização sobre a sua matrícula";
-        String message = "O administrador solicitou as correções: " + reason;
         String link = "/registration/" + dto.customerId() + "/rejected";
+        String message = dto.resubmitAfterRejectionDate() != null
+                ? "Sua renovação precisa de correções: " + reason + ". Reenvie até "
+                + dateTimeFormats.localDateFormat(dto.resubmitAfterRejectionDate()) + " para não perder o acesso."
+                : "Sua matrícula precisa de correções: " + reason + ".";
 
-        Map<String, String> data = Map.of(
-                "eventType", "REGISTRATION_REJECTED",
-                "transportRegistrationId", dto.transportRegistrationId().toString()
-        );
+        Map<String, String> data = new HashMap<>();
+        data.put("eventType", "REGISTRATION_REJECTED");
+        data.put("transportRegistrationId", dto.transportRegistrationId().toString());
+
+        if (dto.resubmitAfterRejectionDate() != null) {
+            data.put("resubmitDeadline", dto.resubmitAfterRejectionDate().toString());
+        }
 
         for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.ownerBuilt())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.HIGH, data);

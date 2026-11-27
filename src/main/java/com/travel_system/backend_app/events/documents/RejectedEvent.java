@@ -4,6 +4,8 @@ import com.travel_system.backend_app.events.OwnerCacheInvalidationEvent;
 import com.travel_system.backend_app.model.dtos.request.OwnerBuilt;
 import com.travel_system.backend_app.model.enums.OwnerType;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record RejectedEvent(
@@ -11,7 +13,8 @@ public record RejectedEvent(
         UUID transportRegistrationId,
         UUID customerId,
         OwnerBuilt ownerBuilt,
-        String rejectionReason
+        String rejectionReason,
+        LocalDate resubmitAfterRejectionDate
 ) implements OwnerCacheInvalidationEvent {
     @Override
     public OwnerType ownerType() {

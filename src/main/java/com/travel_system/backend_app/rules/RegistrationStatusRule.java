@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 import static com.travel_system.backend_app.model.enums.RegistrationGraceReason.*;
-import static com.travel_system.backend_app.policy.RegistrationClosurePolicy.RESUBMIT_AFTER_REJECTION_DAYS;
 
 /*
 *responsável por gerenciar a situação da matrícula (o resultado do provider) em uma restrição de acesso. Aplicável apenas para Estudantes e Motoristas

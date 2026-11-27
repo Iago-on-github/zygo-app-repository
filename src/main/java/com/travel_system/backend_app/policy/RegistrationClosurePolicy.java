@@ -1,7 +1,12 @@
 package com.travel_system.backend_app.policy;
 
+import com.travel_system.backend_app.config.constants.GlobalAppConstants;
+import com.travel_system.backend_app.model.Customer;
+import com.travel_system.backend_app.model.CustomerTerm;
+import com.travel_system.backend_app.model.RegistrationRequest;
 import com.travel_system.backend_app.model.dtos.ownApi.ClosureSuspension;
 import com.travel_system.backend_app.model.dtos.ownApi.RegistrationDeadlines;
+import com.travel_system.backend_app.model.dtos.ownApi.RegistrationSettings;
 import com.travel_system.backend_app.model.enums.RegistrationGraceReason;
 import com.travel_system.backend_app.model.enums.RegistrationRequestStatus;
 import com.travel_system.backend_app.model.enums.RegistrationRequestType;
@@ -16,10 +21,7 @@ import java.util.Optional;
 
 public class RegistrationClosurePolicy {
 
-    // dias para reenviar a renovação após a rejeição (apenas depois de esgotada a carência)
-    public static final int RESUBMIT_AFTER_REJECTION_DAYS = 7;
-
-    private RegistrationClosurePolicy() {
+    public RegistrationClosurePolicy() {
     }
 
     /*
@@ -40,7 +42,7 @@ public class RegistrationClosurePolicy {
 
         // prazo para reenviar após a rejeição (só vale depois de esgotada a carência)
         if (lastRenewalRejectedOn != null && deadlines.isGraceExhausted(today)) {
-            LocalDate resubmitDeadline = lastRenewalRejectedOn.plusDays(RESUBMIT_AFTER_REJECTION_DAYS);
+            LocalDate resubmitDeadline = lastRenewalRejectedOn.plusDays(GlobalAppConstants.RESUBMIT_AFTER_REJECTION_DAYS);
 
             if (!today.isAfter(resubmitDeadline)) {
                 return Optional.of(new ClosureSuspension(RegistrationGraceReason.RESUBMIT_AFTER_REJECTION, resubmitDeadline));
@@ -48,5 +50,19 @@ public class RegistrationClosurePolicy {
         }
 
         return Optional.empty();
+    }
+
+    /*
+     * calcula e reenvia a data mais tardia entre o fim da carência (graceEnd)
+     * e a data da rejeição + o prazo de RESUBMIT_AFTER_REJECTION_DAYS
+     * */
+    public static LocalDate calculateResubmitDate(CustomerTerm customerTerm, Customer customer, LocalDate today) {
+        // calcula os prazos do registro com base nas configs do customer
+        RegistrationDeadlines registrationDeadlines = RegistrationDeadlines.of(customerTerm.getEndTerm(), RegistrationSettings.from(customer));
+
+        LocalDate resubmitDaysLimit = today.plusDays(GlobalAppConstants.RESUBMIT_AFTER_REJECTION_DAYS);
+
+        // calcula o prazo final
+        return resubmitDaysLimit.isAfter(registrationDeadlines.graceEnd()) ? resubmitDaysLimit : registrationDeadlines.graceEnd();
     }
 }

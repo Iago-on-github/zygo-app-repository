@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.model.dtos.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.travel_system.backend_app.model.enums.*;
 
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+@JsonInclude(JsonInclude.Include.NON_NULL) // não mostra os campos null
 public record TransportRegistrationReviewDetailsDTO(
         // solicitação
         UUID id,
@@ -17,6 +19,7 @@ public record TransportRegistrationReviewDetailsDTO(
         UUID reviewedBy,
         Instant reviewedAt,
         String rejectionReason,
+        LocalDate resubmitAfterRejectionDate,
 
         // dados preenchidos
         String identityNumber,
