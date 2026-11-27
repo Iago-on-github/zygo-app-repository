@@ -1,9 +1,11 @@
 package com.travel_system.backend_app.controller;
 
 import com.travel_system.backend_app.annotations.RequireAccess;
+import com.travel_system.backend_app.model.dtos.notifications.WebFirebaseTokenRequestDTO;
 import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.Platform;
 import com.travel_system.backend_app.utils.FirebaseNotificationSender;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,10 +24,8 @@ public class FirebaseNotificationController {
     }
 
     @PostMapping
-    public ResponseEntity<Void> manageUserToken(Authentication auth, @RequestBody String webBrowserToken) {
-        String userEmail = auth.getName();
-
-        firebaseNotificationSender.manageUserToken(userEmail, webBrowserToken, Platform.WEB);
+    public ResponseEntity<Void> manageUserToken(@Valid @RequestBody WebFirebaseTokenRequestDTO dto) {
+        firebaseNotificationSender.manageUserToken(dto);
 
         return ResponseEntity.accepted().build();
     }

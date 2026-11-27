@@ -4,12 +4,14 @@ import com.travel_system.backend_app.model.enums.Platform;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "push_notification_device_tokens")
+@EntityListeners(EnableJpaAuditing.class)
 public class PushNotificationDeviceToken {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

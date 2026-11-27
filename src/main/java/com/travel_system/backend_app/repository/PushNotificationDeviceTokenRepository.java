@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.keyvalue.repository.config.QueryCreatorType;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -19,6 +20,11 @@ import java.util.UUID;
 public interface PushNotificationDeviceTokenRepository extends JpaRepository<PushNotificationDeviceToken, UUID> {
     Optional<PushNotificationDeviceToken> findByToken(String token);
 
+    /*
+    * transactional aqui vai criar uma transição curta e específica somente para o update
+    * o requires new vai garantir uma transição nova e própria, mesmo se o método for chamado dentro de outro contexto transacional
+    * */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Modifying // Indica que é uma operação de escrita (UPDATE/DELETE)
     @Query("UPDATE PushNotificationDeviceToken dt SET dt.active = false WHERE dt.token IN :tokens")
     void deactivateTokensByValue(@Param("tokens") List<String> tokens);

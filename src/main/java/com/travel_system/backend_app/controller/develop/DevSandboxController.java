@@ -5,17 +5,26 @@ import com.travel_system.backend_app.jobs.InactivityAccountJobs;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDetailsDTO;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDeviationDTO;
 import com.travel_system.backend_app.model.dtos.mensageria.StudentProximityNotificationMessage;
+import com.travel_system.backend_app.model.dtos.notifications.SystemPushNotificationCommandDTO;
 import com.travel_system.backend_app.model.dtos.request.RouteDeviationRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.VehicleLocationRequestDTO;
 import com.travel_system.backend_app.model.enums.AccessCategory;
+import com.travel_system.backend_app.model.enums.Priority;
+import com.travel_system.backend_app.model.enums.SystemNotificationAudience;
 import com.travel_system.backend_app.service.*;
+import com.travel_system.backend_app.utils.FirebaseNotificationSender;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserUUID;
 
 @RestController
 @RequestMapping("/api/private-test")
@@ -28,14 +37,16 @@ public class DevSandboxController {
     private final RouteCalculationService routeCalculationService;
     private final MapboxAPIService mapboxAPIService;
     private final PushNotificationService pushNotificationService;
+    private final FirebaseNotificationSender firebaseNotificationSender;
 
     private final InactivityAccountJobs inactivityAccountJobs;
 
-    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, InactivityAccountJobs inactivityAccountJobs) {
+    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, FirebaseNotificationSender firebaseNotificationSender, InactivityAccountJobs inactivityAccountJobs) {
         this.travelTrackingService = travelTrackingService;
         this.routeCalculationService = routeCalculationService;
         this.mapboxAPIService = mapboxAPIService;
         this.pushNotificationService = pushNotificationService;
+        this.firebaseNotificationSender = firebaseNotificationSender;
         this.inactivityAccountJobs = inactivityAccountJobs;
     }
 
@@ -69,6 +80,26 @@ public class DevSandboxController {
     @PostMapping("/inactivity/run")
     public ResponseEntity<Void> runInactivityJob() {
         inactivityAccountJobs.inactiveAccountJobs();
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/send-push/{userAccountId}")
+    public ResponseEntity<Void> sendFirebasePush(@PathVariable UUID userAccountId) {
+        SystemPushNotificationCommandDTO systemPushNotificationCommandDTO = new SystemPushNotificationCommandDTO(
+                SystemNotificationAudience.SPECIFIC_USER_ACCOUNT,
+                null,
+                null,
+                null,
+                null,
+                userAccountId,
+                "Notifcação para teste",
+                "Envio de teste de notificação para o próprio user",
+                "link de teste",
+                Priority.NORMAL,
+                Map.of());
+
+        firebaseNotificationSender.sendSystemNotification(systemPushNotificationCommandDTO);
 
         return ResponseEntity.noContent().build();
     }

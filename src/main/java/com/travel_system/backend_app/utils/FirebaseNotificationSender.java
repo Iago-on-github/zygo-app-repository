@@ -7,6 +7,7 @@ import com.travel_system.backend_app.model.PushNotificationDeviceToken;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.notifications.SystemPushNotificationCommandDTO;
 import com.travel_system.backend_app.model.dtos.notifications.TravelPushNotificationCommandDTO;
+import com.travel_system.backend_app.model.dtos.notifications.WebFirebaseTokenRequestDTO;
 import com.travel_system.backend_app.model.enums.Priority;
 import com.travel_system.backend_app.model.enums.TravelNotificationAudience;
 import com.travel_system.backend_app.model.enums.Platform;
@@ -15,8 +16,11 @@ import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
 
 @Service
 public class FirebaseNotificationSender {
@@ -38,16 +42,20 @@ public class FirebaseNotificationSender {
     }
 
     // registra/atualiza os tokens do usuário
-    public void manageUserToken(String userEmail, String token, Platform platform) {
-        if (userEmail == null || token == null || token.isBlank() || platform == null) throw new DomainValidationException("Parâmetros inválidos");
+    public void manageUserToken(WebFirebaseTokenRequestDTO dto) {
+        if (dto.token() == null || dto.token().isBlank() || dto.platform() == null) throw new DomainValidationException("Parâmetros inválidos");
 
-        UserAccount user = userAccountRepository.findUserByEmail(userEmail);
+        String authenticatedUserEmail = getAuthenticatedUserEmail();
+
+        UserAccount user = userAccountRepository.findUserByEmail(authenticatedUserEmail);
 
         if (user == null) {
-            throw new EntityNotFoundException("user com o email " + userEmail + " não encontrado");
+            throw new EntityNotFoundException("user com o email " + authenticatedUserEmail + " não encontrado");
         }
 
-        Optional<PushNotificationDeviceToken> existingDeviceToken = deviceTokenRepository.findByToken(token);
+        String formattedToken = dto.token().trim();
+
+        Optional<PushNotificationDeviceToken> existingDeviceToken = deviceTokenRepository.findByToken(formattedToken);
 
         PushNotificationDeviceToken deviceToken;
         if (existingDeviceToken.isPresent()) {
@@ -63,13 +71,12 @@ public class FirebaseNotificationSender {
             deviceToken = new PushNotificationDeviceToken();
 
             deviceToken.setUserAccount(user);
-            deviceToken.setToken(token.trim());
+            deviceToken.setToken(formattedToken.trim());
         }
 
-        deviceToken.setPlatform(platform);
+        deviceToken.setPlatform(dto.platform());
         deviceTokenRepository.save(deviceToken);
     }
-
 
     // registra/atualiza os tokens do usuário
     public void sendTravelNotification(TravelPushNotificationCommandDTO command) {
@@ -117,6 +124,13 @@ public class FirebaseNotificationSender {
         List<String> invalid = new ArrayList<>();
         List<SendResponse> responses = response.getResponses();
 
+        // varáveis para logging
+        int quotaExceededCount = 0;
+
+        // índices das falhas com INVALID_ARGUMENT, avaliadas depois do laço
+        List<Integer> invalidArgumentIndexes = new ArrayList<>();
+
+
         for (int i = 0; i < responses.size(); i++) {
             SendResponse sendResponse = responses.get(i);
             if (sendResponse.isSuccessful()) continue;
@@ -124,11 +138,40 @@ public class FirebaseNotificationSender {
             MessagingErrorCode msgErrCode = sendResponse.getException().getMessagingErrorCode();
 
             // mapeamento de erros + aviso de excesso de quota
-            if (msgErrCode == MessagingErrorCode.UNREGISTERED || msgErrCode == MessagingErrorCode.INVALID_ARGUMENT) {
+            if (msgErrCode == MessagingErrorCode.UNREGISTERED || msgErrCode == MessagingErrorCode.SENDER_ID_MISMATCH) {
                 invalid.add(batch.get(i));
             } else if (msgErrCode == MessagingErrorCode.QUOTA_EXCEEDED) {
-                logger.warn("Limite do Firebase atingido");
+                quotaExceededCount ++;
+            } else if (msgErrCode == MessagingErrorCode.INVALID_ARGUMENT) {
+                invalidArgumentIndexes.add(i);
             }
+        }
+
+        if (!invalidArgumentIndexes.isEmpty()) {
+            /*
+             * a mensagem é válida se algum envio deu certo ou se houve falhas por outro motivo,
+             * nesse caso, o INVALID_ARGUMENT é do token. Se todos falharam com INVALID_ARGUMENT,
+             * só desativa os tokens cujo erro menciona o próprio token
+             * */
+
+            boolean messageIsValid = response.getSuccessCount() > 0 || invalidArgumentIndexes.size() < response.getFailureCount();
+
+            for (int i : invalidArgumentIndexes) {
+                String errMsg = responses.get(i).getException().getMessage();
+                boolean mentionsToken = errMsg != null && errMsg.toLowerCase().contains("registration token");
+
+                // apenas se a msg é válida ou se menciona o token
+                if (messageIsValid || mentionsToken) {
+                    invalid.add(batch.get(i));
+                }
+            }
+
+            logger.error("[getInvalidTokens] - {} envio(s) falharam com INVALID_ARGUMENT.", invalidArgumentIndexes.size());
+
+        }
+
+        if (quotaExceededCount > 0) {
+            logger.warn("[getInvalidTokens] - {} envio(s) falharam com QUOTA_EXCEEDED.", quotaExceededCount);
         }
 
         return invalid;
