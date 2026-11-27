@@ -4,6 +4,7 @@ import com.travel_system.backend_app.model.dtos.request.CustomerOperationDataReq
 import com.travel_system.backend_app.model.enums.Shift;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 
@@ -13,6 +14,7 @@ public record CustomerSettingsResponseDTO(
         String timeZone,
         boolean timeZoneConfirmed,
         CustomerOptionalFunctionalities optionalFunctionalities,
+        LocalDate requireResponsibleForMinorSince,
         CustomerOperationDataResponseDTO customerOperationDataResponse
 ) {
 }

@@ -10,7 +10,8 @@ import java.time.format.DateTimeFormatter;
 
 @Component
 public class DateTimeFormats {
-    private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
+
+    private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.of("America/Sao_Paulo"));
 
     public String formatInstantDate(Instant date) {
         return formatter.format(date);

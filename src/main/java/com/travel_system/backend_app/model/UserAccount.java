@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.model;
 
+import com.travel_system.backend_app.model.enums.InactivityStage;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import jakarta.persistence.*;
 
@@ -15,7 +16,7 @@ public class UserAccount {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
     private String email;
     @Column(nullable = false)
     private String password;
@@ -29,24 +30,34 @@ public class UserAccount {
     private Set<Permissions> permissions = new HashSet<>();
     @OneToMany(mappedBy = "userAccount", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<PushNotificationDeviceToken> PushNotificationDeviceTokens = new HashSet<>();
+    @Enumerated(EnumType.STRING)
+    private InactivityStage inactivityStage;
     private Instant emailVerifiedAt;
     private LocalDate termsAcceptedAt;
     private Instant lastActivityAt;
     private Instant inactiveAt;
 
+    private Instant inactivityStageAt;
+    private Instant anonymizedAt;
+    private Instant firstJoinedCustomerAt;
+
     public UserAccount() {
     }
 
-    public UserAccount(UUID id, String email, String password, UserAccountType userAccountType, boolean emailVerified, Instant emailVerifiedAt, LocalDate termsAcceptedAt, Instant lastActivityAt, Instant inactiveAt) {
+    public UserAccount(UUID id, String email, String password, UserAccountType userAccountType, boolean emailVerified, InactivityStage inactivityStage, Instant emailVerifiedAt, LocalDate termsAcceptedAt, Instant lastActivityAt, Instant inactiveAt, Instant inactivityStageAt, Instant anonymizedAt, Instant firstJoinedCustomerAt) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.userAccountType = userAccountType;
         this.emailVerified = emailVerified;
+        this.inactivityStage = inactivityStage;
         this.emailVerifiedAt = emailVerifiedAt;
         this.termsAcceptedAt = termsAcceptedAt;
         this.lastActivityAt = lastActivityAt;
         this.inactiveAt = inactiveAt;
+        this.inactivityStageAt = inactivityStageAt;
+        this.anonymizedAt = anonymizedAt;
+        this.firstJoinedCustomerAt = firstJoinedCustomerAt;
     }
 
     public List<String> getRoles() {
@@ -143,6 +154,38 @@ public class UserAccount {
 
     public void setInactiveAt(Instant inactiveAt) {
         this.inactiveAt = inactiveAt;
+    }
+
+    public InactivityStage getInactivityState() {
+        return inactivityStage;
+    }
+
+    public void setInactivityState(InactivityStage inactivityStage) {
+        this.inactivityStage = inactivityStage;
+    }
+
+    public Instant getInactivityStageAt() {
+        return inactivityStageAt;
+    }
+
+    public void setInactivityStageAt(Instant inactivityStageAt) {
+        this.inactivityStageAt = inactivityStageAt;
+    }
+
+    public Instant getAnonymizedAt() {
+        return anonymizedAt;
+    }
+
+    public void setAnonymizedAt(Instant anonymizedAt) {
+        this.anonymizedAt = anonymizedAt;
+    }
+
+    public Instant getFirstJoinedCustomerAt() {
+        return firstJoinedCustomerAt;
+    }
+
+    public void setFirstJoinedCustomerAt(Instant firstJoinedCustomerAt) {
+        this.firstJoinedCustomerAt = firstJoinedCustomerAt;
     }
 }
 

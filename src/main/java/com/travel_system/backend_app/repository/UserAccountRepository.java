@@ -1,11 +1,9 @@
 package com.travel_system.backend_app.repository;
 
-import com.travel_system.backend_app.model.Administrator;
 import com.travel_system.backend_app.model.UserAccount;
-import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.UserAccountType;
+import com.travel_system.backend_app.projections.UserAccountInactivityView;
 import jakarta.persistence.LockModeType;
-import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -49,4 +47,37 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
     @Query("SELECT u.userAccountType FROM UserAccount u WHERE u.id = :userAccountId")
     UserAccountType findUserTypeByUserId(UUID userAccountId, Collection<UserAccountType> types);
+
+    @Query("""
+        SELECT u.id AS userAccountId,
+               u.userAccountType AS userAccountType,
+                COALESCE(
+                    (SELECT s.customerId FROM Student s WHERE s.userAccount.id = u.id),
+                    (SELECT d.customerId FROM Driver d WHERE d.userAccount.id = u.id),
+                    (SELECT r.customerId FROM ResponsibleAdult r WHERE r.userAccount.id = u.id)
+                ) AS customerId,
+                COALESCE(
+                    (SELECT s.id FROM Student s WHERE s.userAccount.id = u.id),
+                    (SELECT d.id FROM Driver d WHERE d.userAccount.id = u.id),
+                    (SELECT r.id FROM ResponsibleAdult r WHERE r.userAccount.id = u.id)
+                ) AS ownerId,
+               u.inactivityStage AS inactivityStage,
+               u.inactivityStageAt AS inactivityStageAt,
+               u.lastActivityAt AS lastActivityAt,
+               u.inactiveAt AS inactiveAt
+        FROM UserAccount u
+        WHERE u.userAccountType IN :types
+          AND u.lastActivityAt <= :threshold
+          AND u.anonymizedAt IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM ResponsibleAdult ra
+              WHERE ra.userAccount.id = u.id
+                AND ra.students IS NOT EMPTY
+          )
+        """)
+    List<UserAccountInactivityView> findInactivityCandidates(@Param("threshold") Instant threshold,
+                                                             @Param("types") Collection<UserAccountType> types);
+
+    @Query("SELECT CASE WHEN u.anonymizedAt IS NOT NULL THEN TRUE ELSE FALSE END FROM UserAccount u WHERE u.id = :userAccountId")
+    boolean existsAnonymizedAtById(@Param("userAccountId") UUID userAccountId);
 }

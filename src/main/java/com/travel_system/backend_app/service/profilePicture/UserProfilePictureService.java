@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.isPlatformAdmin;
 
 
 @Service
@@ -51,6 +52,35 @@ public class UserProfilePictureService {
         findHandler(userAccount.getUserAccountType()).deletePicture(userAccount);
     }
 
+    @Transactional
+    public void deleteUserProfilePictureByKey(String key) {
+        if (key == null) {
+            return;
+        }
+
+        imageStorageService.delete(key);
+    }
+
+    // decide se é customer, platform ou unassigned e monta a key
+    public String generateProfilePictureKey(UserAccount userAccount) {
+        UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
+        UUID userId = userAccount.getId();
+
+        /*
+        * a ordem importa, platform admin nao tem customerId, então a verificação sempre precisa bater nele primeiro
+        * */
+
+        if (isPlatformAdmin()) {
+            return "platform/users/" + userId + "/profile.jpeg";
+        }
+
+        if (customerId == null) {
+            return "unassigned/users/" + userId + "/profile.jpeg";
+        }
+
+        return "customers/" + customerId + "/users/" + userId + "/profile.jpeg";
+    }
+
     private UserAccount getAuthenticatedUserAccount() {
         UserAccount userAccount = userAccountRepository.findUserByEmail(getAuthenticatedUserEmail());
         if (userAccount == null) {
@@ -59,22 +89,12 @@ public class UserProfilePictureService {
         return userAccount;
     }
 
-    // decide se é customer ou platform e monta a key
-    private String generateProfilePictureKey(UserAccount userAccount) {
-        UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
-        UUID userId = userAccount.getId();
-
-        if (customerId == null) {
-            return "platform/users/" + userId + "/profile.jpeg";
-        }
-        return "customers/" + customerId + "/users/" + userId + "/profile.jpeg";
-    }
-
     private ProfilePictureStrategy findHandler(UserAccountType type) {
         return profileStrategies.stream()
                 .filter(h -> h.supports(type))
                 .findFirst()
                 .orElseThrow(() -> new DomainValidationException("Nenhum handler registrado para o tipo: " + type));
     }
+
 
 }

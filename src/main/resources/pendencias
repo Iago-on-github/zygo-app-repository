@@ -269,26 +269,20 @@ O QUE PRIORIZAR PRIMEIRO
 -------------------------------
 
 PENDÊNCIAS DA MINHA PARTE PARA COM A API
-- FALTA FAZER DOCUMENTAÇÃO NO SWAGGER ()
-- FALTA FAZER ENDPOINT DE CADASTRO DE CONFIGURAÇÕES CUSTOMIZADAS PARA O ADMIN NO CUSTOMER ()
-- FALTA FAZER OS TESTES UNITÁRIOS E DE INTEGRAÇÃO ()
-- FALTA FAZER OS TESTES DAS NOTIFICAÇÕES DO FIREBASE ()
-- FALTA FAZER ALGUMAS PARTES DO AUTH (como 2fa, pass recovery) ()
-- FALTA FAZER A PARTE DE CUSTOMIZATIONS (so tem pronta a entidade) ()
 
-- FALTA AINDA AJUSTAR, NO INSOMNIA, O MAPEAMENTO DAS ENTIDADES DE DOMÍNIO REMOVENDO OS ENDPOINTS DEPRECIADOS (X)
-
-- AINDA FALTA FAZER A FEATURE DE BLOQUEIO DE ACESSO DO SISTEMA ()
-
-- FALTA FAZER OS MÉTODOS DE DELETAR CONTA PARA AS ENTIDADES DE DOMÍNIO ()
- - anonimação, jaq muitos usuários fazem parte de logs e isso quebraria tudo.
-
-- ORGANIZAR MELHOR AS PASTAS E CLASSES ()
+1. FALTA FAZER ALGUMAS PARTES DO AUTH (como 2fa, pass recovery) ()
+2. ORGANIZAR MELHOR AS PASTAS E CLASSES ()
+3. TESTES UNITÁRIOS E DE INTEGRAÇÃO ()
+4. DOCUMENTAÇÃO NO SWAGGER ()
+5. ENDPOINT DE CADASTRO DE CONFIGURAÇÕES CUSTOMIZADAS PARA O ADMIN NO CUSTOMER ()
+6. MÉTODOS DE DELETAR CONTA PARA AS ENTIDADES DE DOMÍNIO () - fazer isso com base na parte da inactivity
+     - anonimação, jaq muitos usuários fazem parte de logs e isso quebraria tudo.
+7. TESTES DAS NOTIFICAÇÕES DO FIREBASE ()
+8. FALTA FAZER A PARTE DE CUSTOMIZATIONS (so tem pronta a entidade) ()
 
 ------------------------------
 FEATURES QUE EU ESTOU TRABALHANDO NO MOMENTO
 - organização de data por zoneId (X)
 - RegistrationDeadlines (X)
-- Restrições de acesso ()
-
-(ver ainda o RegistrationStatusProvider)
+- Restrições de acesso (X)
+- Anonimação (X) / reatização (X)

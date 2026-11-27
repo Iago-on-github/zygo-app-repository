@@ -7,7 +7,8 @@ import jakarta.validation.Valid;
 import java.util.Set;
 
 public record CustomerOptionalFunctionalities(
-        boolean healthDeclarationRequestEnabled,
+        Boolean healthDeclarationRequestEnabled,
+        Boolean requireResponsibleForMinor,
 
         @Valid
         CustomerRegistrationNotificationSettingsDTO registrationNotificationSettings

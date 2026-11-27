@@ -89,9 +89,10 @@ public class AccessRestrictionService {
         RuleEvaluation ruleEvaluation = executionRules(subject);
 
         RestrictionLevel restrictionLevel = effectiveLevel(ruleEvaluation.restrictions);
-        EnumSet<AccessScope> accessScopes = blockedScopes(restrictionLevel);
 
-        AccessRestrictionSummary summary = new AccessRestrictionSummary(restrictionLevel, ruleEvaluation.restrictions(), accessScopes);
+        EnumSet<AccessCategory> blockedCategories = restrictionLevel.blockedCategories();
+
+        AccessRestrictionSummary summary = new AccessRestrictionSummary(restrictionLevel, ruleEvaluation.restrictions(), blockedCategories);
 
         return new ComputedSummary(summary, ruleEvaluation.complete());
     }
@@ -134,15 +135,6 @@ public class AccessRestrictionService {
                 .orElse(0);
 
         return RestrictionLevel.fromValue(calculatedLvl);
-    }
-
-    private EnumSet<AccessScope> blockedScopes(RestrictionLevel effectiveLevel) {
-        EnumSet<AccessScope> blockedScopes = EnumSet.allOf(AccessScope.class);
-
-        // percorre todos e mantém os que estão bloqueados no nível em questão
-        blockedScopes.removeIf(scope -> !scope.isBlockedAt(effectiveLevel));
-
-        return blockedScopes;
     }
 
     // apaga a key do titular (juntamente com a versão e a data atual)

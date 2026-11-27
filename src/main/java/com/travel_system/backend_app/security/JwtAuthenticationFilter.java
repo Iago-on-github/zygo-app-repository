@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.security;
 
 import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.exceptions.AccountAnonymizedException;
 import com.travel_system.backend_app.exceptions.DomainValidationException;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.model.UserAccount;

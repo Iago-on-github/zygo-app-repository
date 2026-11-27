@@ -8,6 +8,7 @@ import com.travel_system.backend_app.model.dtos.response.StudentResponseDTO;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.InstitutionType;
 import com.travel_system.backend_app.model.enums.Shift;
+import com.travel_system.backend_app.projections.StudentMinorView;
 import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import javax.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.*;
 
 @Repository
@@ -173,4 +175,17 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
     @Query("SELECT s.id AS ownerId, s.customerId AS customerId FROM Student s WHERE s.userAccount.id = :userAccountId")
     Optional<ProfileRef> findProfileRefByUserId(@Param("userAccountId") UUID userAccountId);
+
+    @Query("SELECT s.birthdate FROM Student s WHERE s.id = :studentId")
+    LocalDate findBirthDateById(@Param("studentId") UUID studentId);
+
+    @Query("""
+        SELECT s.birthdate AS birthDate,
+               s.withoutResponsibleSince AS withoutResponsibleSince,
+               CASE WHEN s.responsibleAdult IS NOT NULL THEN true ELSE false END AS hasResponsible
+        FROM Student s
+        WHERE s.id = :studentId
+          AND s.customerId = :customerId
+        """)
+    Optional<StudentMinorView> findMinorViewById(@Param("studentId") UUID studentId, @Param("customerId") UUID customerId);
 }

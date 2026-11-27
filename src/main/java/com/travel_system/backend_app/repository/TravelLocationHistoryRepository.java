@@ -15,6 +15,7 @@ import java.util.UUID;
 
 @Repository
 public interface TravelLocationHistoryRepository extends JpaRepository<TravelLocationHistory, UUID> {
+    @Query("SELECT t FROM TravelLocationHistory t WHERE t.travelId = :travelId ORDER BY t.timestamp ASC")
     List<TravelLocationHistory> findAllByTravelIdOrderByTimestampAsc(UUID travelId);
 
     void deleteAllByTravelId(UUID travelId);

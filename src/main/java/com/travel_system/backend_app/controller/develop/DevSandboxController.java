@@ -1,10 +1,13 @@
 package com.travel_system.backend_app.controller.develop;
 
+import com.travel_system.backend_app.annotations.RequireAccess;
+import com.travel_system.backend_app.jobs.InactivityAccountJobs;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDetailsDTO;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDeviationDTO;
 import com.travel_system.backend_app.model.dtos.mensageria.StudentProximityNotificationMessage;
 import com.travel_system.backend_app.model.dtos.request.RouteDeviationRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.VehicleLocationRequestDTO;
+import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.service.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +20,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/private-test")
 @Profile("dev")
+@RequireAccess(AccessCategory.BACKEND_SYSTEM)
 public class DevSandboxController {
     // testes de fluxos e endpoints que não devem/precisam ser expostos ao público
 
@@ -25,11 +29,14 @@ public class DevSandboxController {
     private final MapboxAPIService mapboxAPIService;
     private final PushNotificationService pushNotificationService;
 
-    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService) {
+    private final InactivityAccountJobs inactivityAccountJobs;
+
+    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, InactivityAccountJobs inactivityAccountJobs) {
         this.travelTrackingService = travelTrackingService;
         this.routeCalculationService = routeCalculationService;
         this.mapboxAPIService = mapboxAPIService;
         this.pushNotificationService = pushNotificationService;
+        this.inactivityAccountJobs = inactivityAccountJobs;
     }
 
     @GetMapping("/{travelId}/location")
@@ -57,5 +64,12 @@ public class DevSandboxController {
     public ResponseEntity<Void> processVehicleMovement(@PathVariable UUID travelId, @RequestBody VehicleLocationRequestDTO vehicleLocationRequest) {
         pushNotificationService.processVehicleMovement(vehicleLocationRequest);
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/inactivity/run")
+    public ResponseEntity<Void> runInactivityJob() {
+        inactivityAccountJobs.inactiveAccountJobs();
+
+        return ResponseEntity.noContent().build();
     }
 }

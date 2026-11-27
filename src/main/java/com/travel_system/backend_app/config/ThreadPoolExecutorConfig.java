@@ -327,6 +327,30 @@ public class ThreadPoolExecutorConfig {
         return executor;
     }
 
+    @Bean(name = "emailInactivationTaskExecutor")
+    public ThreadPoolTaskExecutor emailInactivationExecutor() {
+        int MAXIMUM_QUEUE_CAPACITY = 100;
+        int KEEP_ALIVE_TIME_SECONDS = 30;
+        int CORE_POOL_SIZE = 2;
+        int MAXIMUM_POOL_SIZE = 6;
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+        executor.setThreadNamePrefix("FCM-Inactivity-Notification-");
+
+        executor.setCorePoolSize(CORE_POOL_SIZE);
+        executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
+        executor.setQueueCapacity(MAXIMUM_QUEUE_CAPACITY);
+        executor.setKeepAliveSeconds(KEEP_ALIVE_TIME_SECONDS);
+
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
+        executor.initialize();
+
+        return executor;
+    }
+
     /*
      *  executor dedicado ao scan:
      * - permite aplicar timeout (a biblioteca não expõe configuração de timeout)

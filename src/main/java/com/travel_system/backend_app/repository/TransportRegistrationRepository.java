@@ -27,8 +27,8 @@ import java.util.UUID;
 @Repository
 public interface TransportRegistrationRepository extends JpaRepository<TransportRegistration, UUID> {
 
-    @Query("SELECT tr FROM TransportRegistration tr WHERE tr.studentId = :ownerId OR tr.driverId = :ownerId")
-    Optional<TransportRegistration> findByOwnerId(@Param("ownerId") UUID ownerId);
+    @Query("SELECT tr FROM TransportRegistration tr WHERE (tr.studentId = :ownerId OR tr.driverId = :ownerId) AND tr.status != :status")
+    Optional<TransportRegistration> findByOwnerId(@Param("ownerId") UUID ownerId, @Param("status") TransportRegistrationStatus status);
 
     @Query("SELECT tr FROM TransportRegistration tr WHERE (tr.studentId = :ownerId OR tr.driverId = :ownerId) AND tr.status <> :status")
     Optional<TransportRegistration> findCurrentByOwnerId(@Param("ownerId") UUID ownerId, @Param("status")TransportRegistrationStatus status);
@@ -244,4 +244,8 @@ public interface TransportRegistrationRepository extends JpaRepository<Transport
           AND r.status <> :closed
         """)
     UUID findCustomerIdByOwnerId(@Param("ownerId") UUID ownerId, @Param("closed") TransportRegistrationStatus closed);
+
+    @Modifying
+    @Query("UPDATE TransportRegistration r SET r.status = :newStatus , r.version = r.version +1 WHERE (r.studentId = :ownerId OR r.driverId = :ownerId) AND r.status = :activeStatus")
+    void inactiveRegistrationById(@Param("ownerId") UUID ownerId, @Param("newStatus") TransportRegistrationStatus newStatus, @Param("activeStatus") TransportRegistrationStatus activeStatus);
 }

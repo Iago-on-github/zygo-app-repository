@@ -2,6 +2,7 @@ package com.travel_system.backend_app.service;
 
 import com.travel_system.backend_app.config.TokenConfig;
 import com.travel_system.backend_app.events.send_emails.EmailVerificationRequestedEvent;
+import com.travel_system.backend_app.exceptions.AccountAnonymizedException;
 import com.travel_system.backend_app.exceptions.DuplicateResourceException;
 import com.travel_system.backend_app.exceptions.EmailAlreadyVerifiedException;
 import com.travel_system.backend_app.exceptions.ErrorWithEmailProcessVerificationException;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -75,7 +77,7 @@ public class AuthService {
 
         userAccount.setEmail(email);
         userAccount.setPassword(passwordEncoder.encode(accountRegisterDTO.password()));
-        userAccount.setTermsAcceptedAt(customerTimeService.today());
+        userAccount.setTermsAcceptedAt(LocalDate.now());
         userAccount.setUserAccountType(UserAccountType.UNASSIGNED);
         userAccount.setEmailVerified(false);
         userAccount.setLastActivityAt(Instant.now());
@@ -163,6 +165,9 @@ public class AuthService {
             throw new EntityNotFoundException("Email não encontrado. Tente novamente");
         }
 
+        // verifica se a conta não está anonimizada
+        isAnonymizedAccount(userAccount);
+
         /*
         * service realiza a validação de quem exatamente está realizando o login e recupera o customerId dela
         * */
@@ -193,6 +198,9 @@ public class AuthService {
             throw new EntityNotFoundException("UserAccount não encontrado");
         }
 
+        // verifica se a conta não está anonimizada
+        isAnonymizedAccount(userAccount);
+
         return tokenConfig.refreshToken(refreshToken, userAccount.getUserAccountType());
     }
 
@@ -214,6 +222,12 @@ public class AuthService {
 
         // publica evento
         eventPublisher.publishEvent(new EmailVerificationRequestedEvent(userAccount.getId(), userAccount.getEmail(), pureToken, emailVerificationToken.getExpiresAt()));
+    }
+
+    private void isAnonymizedAccount(UserAccount userAccount) {
+        if (userAccount.getAnonymizedAt() != null) {
+            throw new AccountAnonymizedException("A sua conta foi anonimizada pelo sistema em: " + userAccount.getAnonymizedAt());
+        }
     }
 
     private Instant instant() {

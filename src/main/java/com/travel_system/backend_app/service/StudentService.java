@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.service;
 
 import com.travel_system.backend_app.config.constants.GlobalAppConstants;
+import com.travel_system.backend_app.events.ResponsibleLinkChangedEvent;
 import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.interfaces.mappers.StudentRequestMapper;
 import com.travel_system.backend_app.interfaces.mappers.response.InstitutionResponseMapper;
@@ -19,6 +20,7 @@ import com.travel_system.backend_app.repository.*;
 import com.travel_system.backend_app.model.dtos.response.StudentResponseDTO;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -56,7 +58,9 @@ public class StudentService {
     private final StudentResponseMapper studentResponseMapper;
     private final StudentRequestMapper studentRequestMapper;
 
-    public StudentService(StudentRepository studentRepository, PermissionsRepository permissionsRepository, InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, ResponsibleAdultRepository responsibleAdultRepository, InstitutionRepository institutionRepository, PasswordEncoder passwordEncoder, StudentResponseMapper studentResponseMapper, StudentRequestMapper studentRequestMapper, InstitutionResponseMapper institutionResponseMapper, InstitutionCourseRepository institutionCourseRepository, StudentEnrollmentRepository studentEnrollmentRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService) {
+    private final ApplicationEventPublisher eventPublisher;
+
+    public StudentService(StudentRepository studentRepository, PermissionsRepository permissionsRepository, InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, ResponsibleAdultRepository responsibleAdultRepository, InstitutionRepository institutionRepository, PasswordEncoder passwordEncoder, StudentResponseMapper studentResponseMapper, StudentRequestMapper studentRequestMapper, InstitutionResponseMapper institutionResponseMapper, InstitutionCourseRepository institutionCourseRepository, StudentEnrollmentRepository studentEnrollmentRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService, ApplicationEventPublisher eventPublisher) {
         this.studentRepository = studentRepository;
         this.invitationRepository = invitationRepository;
         this.userAccountRepository = userAccountRepository;
@@ -69,6 +73,7 @@ public class StudentService {
         this.studentEnrollmentRepository = studentEnrollmentRepository;
         this.customerRepository = customerRepository;
         this.customerTimeService = customerTimeService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -177,6 +182,9 @@ public class StudentService {
             enrollmentCourses(student, customerId, studentInstitutionRequestDTO);
         }
 
+        // por padrão, os estudantes são criados sem um responsável, por mais que eles sejam menores de idade
+        student.setWithoutResponsibleSince(null);
+
         return studentRepository.save(student);
     }
 
@@ -232,6 +240,11 @@ public class StudentService {
 
         student.setResponsibleAdult(responsibleAdult);
         student.setStudentRelationshipType(dto.studentRelationshipType());
+        student.setWithoutResponsibleSince(null);
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
+
     }
 
     @Transactional
@@ -294,13 +307,22 @@ public class StudentService {
         // calcula a idade do estudante
         int studentAge = Period.between(studentEntity.getBirthdate(), today()).getYears();
 
-        // estudantes menores de idade não podem se auto-desvincular de um responsável
-        if (studentAge < 18) {
+        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(studentEntity.getCustomerId());
+
+        /*
+        * estudantes menores de idade não podem se auto-desvincular de um responsável
+        * caso o customer esteja configurado para requerir esse vinculo obrigatoriamente
+        * */
+        if (studentAge < 18 && requireResponsibleForMinors) {
            throw new MinorStudentResponsibleAdultTransferRequiredException("Estudante menor de idade necessita de um responsável vinculado");
         }
 
         // realiza a remoção
         studentEntity.setResponsibleAdult(null);
+        studentEntity.setWithoutResponsibleSince(LocalDate.now());
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(studentEntity.getId(), studentEntity.getCustomerId()));
 
         studentRepository.save(studentEntity);
     }
@@ -334,7 +356,7 @@ public class StudentService {
     private long studentRegisterLimit(UUID customerId) {
         Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
-        return customer.getPlan().getMaxAdministrators();
+        return customer.getPlan().getMaxStudents();
     }
 
     // "123.456.789-00" e "12345678900" viram o mesmo valor

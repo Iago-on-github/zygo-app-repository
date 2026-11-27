@@ -3,6 +3,7 @@ package com.travel_system.backend_app.repository;
 import com.travel_system.backend_app.model.City;
 import com.travel_system.backend_app.model.Customer;
 import com.travel_system.backend_app.model.enums.*;
+import com.travel_system.backend_app.projections.CustomerMinorRequirementView;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +16,7 @@ import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -67,4 +69,15 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     @Query("SELECT c.id FROM Customer c WHERE c.timeZoneConfirmed IS FALSE")
     List<UUID> findAllByTimeZoneConfirmedFalse();
+
+    @Query("""
+        SELECT c.requireResponsibleForMinor AS required,
+               c.requireResponsibleForMinorSince AS requiredSince
+        FROM Customer c
+        WHERE c.id = :customerId
+        """)
+    Optional<CustomerMinorRequirementView> findMinorRequirementById(@Param("customerId") UUID customerId);
+
+    @Query("SELECT c.requireResponsibleForMinor FROM Customer c WHERE c.id = :customerId")
+    boolean findRequireResponsibleForMinorById(@Param("customerId") UUID customerId);
 }

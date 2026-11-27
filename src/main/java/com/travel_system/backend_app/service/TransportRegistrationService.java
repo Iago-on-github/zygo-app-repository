@@ -759,8 +759,8 @@ public class TransportRegistrationService {
     * - caso já esteja com matrícula retorna 409
     * */
     private TransportRegistrationResponseDTO startRegistration(OwnerBuilt ownerBuilt) {
-        // caso tenha matrícula lança exception
-        if (transportRegistrationRepository.findByOwnerId(ownerBuilt.id()).isPresent()) {
+        // caso tenha matrícula (e nao está em closed) lança exception
+        if (transportRegistrationRepository.findByOwnerId(ownerBuilt.id(), TransportRegistrationStatus.CLOSED).isPresent()) {
             throw new HasTransportRegistrationException("Usuário já possui uma matrícula");
         }
 

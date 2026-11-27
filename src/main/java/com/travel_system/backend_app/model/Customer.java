@@ -8,6 +8,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -47,6 +48,11 @@ public class Customer {
     // dados de document (health)
     @Column(name = "health_declaration_request_enabled", nullable = false)
     private boolean healthDeclarationRequestEnabled = false;
+    @Column(name = "require_responsible_for_minor_student", nullable = false)
+    private boolean requireResponsibleForMinor = true;
+    // data que é gravada uma vez que a configuração é true para determinar o prazo de regularizar e não pegar ngm de surpresa
+    @Column(name = "require_responsible_for_minor_student_since")
+    private LocalDate requireResponsibleForMinorSince;
 
     // dados de document (matricula do transporte)
 
@@ -69,11 +75,9 @@ public class Customer {
     @Column(name = "day_of_week")
     private Set<DayOfWeek> operatingDays = new HashSet<>();
 
-
     @Column(nullable = false, length = 50)
     private String timeZone = "America/Sao_Paulo";
     private boolean timeZoneConfirmed = false;
-
 
     @CreatedDate
     private Instant createdAt;
@@ -83,7 +87,7 @@ public class Customer {
     public Customer() {
     }
 
-    public Customer(UUID id, String name, String slug, String legalName, String cnpj, String contactEmail, String contactTelephone, GeneralStatus status, City city, ClientSector clientSector, String logoUrl, Address address, boolean healthDeclarationRequestEnabled, int registrationGracePeriodDays, int registrationRenewalWindowDays, int registrationBlockWarningDays, CustomerPlan plan, Set<Shift> shifts, Set<DayOfWeek> operatingDays, String timeZone, boolean timeZoneConfirmed, Instant createdAt, Instant updatedAt) {
+    public Customer(UUID id, String name, String slug, String legalName, String cnpj, String contactEmail, String contactTelephone, GeneralStatus status, City city, ClientSector clientSector, String logoUrl, Address address, boolean healthDeclarationRequestEnabled, boolean requireResponsibleForMinor, LocalDate requireResponsibleForMinorSince, int registrationGracePeriodDays, int registrationRenewalWindowDays, int registrationBlockWarningDays, CustomerPlan plan, Set<Shift> shifts, Set<DayOfWeek> operatingDays, String timeZone, boolean timeZoneConfirmed, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.name = name;
         this.slug = slug;
@@ -97,6 +101,8 @@ public class Customer {
         this.logoUrl = logoUrl;
         this.address = address;
         this.healthDeclarationRequestEnabled = healthDeclarationRequestEnabled;
+        this.requireResponsibleForMinor = requireResponsibleForMinor;
+        this.requireResponsibleForMinorSince = requireResponsibleForMinorSince;
         this.registrationGracePeriodDays = registrationGracePeriodDays;
         this.registrationRenewalWindowDays = registrationRenewalWindowDays;
         this.registrationBlockWarningDays = registrationBlockWarningDays;
@@ -211,6 +217,22 @@ public class Customer {
 
     public void setHealthDeclarationRequestEnabled(boolean healthDeclarationRequestEnabled) {
         this.healthDeclarationRequestEnabled = healthDeclarationRequestEnabled;
+    }
+
+    public boolean isRequireResponsibleForMinor() {
+        return requireResponsibleForMinor;
+    }
+
+    public void setRequireResponsibleForMinor(boolean requireResponsibleForMinor) {
+        this.requireResponsibleForMinor = requireResponsibleForMinor;
+    }
+
+    public LocalDate getRequireResponsibleForMinorSince() {
+        return requireResponsibleForMinorSince;
+    }
+
+    public void setRequireResponsibleForMinorSince(LocalDate requireResponsibleForMinorSince) {
+        this.requireResponsibleForMinorSince = requireResponsibleForMinorSince;
     }
 
     public int getRegistrationGracePeriodDays() {

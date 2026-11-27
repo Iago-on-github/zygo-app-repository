@@ -1,8 +1,10 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.events.ResponsibleLinkChangedEvent;
 import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.interfaces.mappers.ResponsibleAdultRequestMapper;
 import com.travel_system.backend_app.interfaces.mappers.response.ResponsibleAdultResponseMapper;
+import com.travel_system.backend_app.model.Customer;
 import com.travel_system.backend_app.model.ResponsibleAdult;
 import com.travel_system.backend_app.model.Student;
 import com.travel_system.backend_app.model.UserAccount;
@@ -14,12 +16,14 @@ import com.travel_system.backend_app.model.dtos.response.ResponsibleAdultRespons
 import com.travel_system.backend_app.model.dtos.response.StudentResponsibleAdultDTO;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.StudentRelationshipType;
+import com.travel_system.backend_app.repository.CustomerRepository;
 import com.travel_system.backend_app.repository.ResponsibleAdultRepository;
 import com.travel_system.backend_app.repository.StudentRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -44,6 +48,7 @@ public class ResponsibleAdultService {
 
     private final ResponsibleAdultRepository responsibleAdultRepository;
     private final UserAccountRepository userAccountRepository;
+    private final CustomerRepository customerRepository;
     private final StudentRepository studentRepository;
 
     private final PasswordEncoder passwordEncoder;
@@ -52,14 +57,18 @@ public class ResponsibleAdultService {
     private final ResponsibleAdultRequestMapper responsibleAdultRequestMapper;
     private final ResponsibleAdultResponseMapper responsibleAdultResponseMapper;
 
-    public ResponsibleAdultService(ResponsibleAdultRepository responsibleAdultRepository, UserAccountRepository userAccountRepository, StudentRepository studentRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, ResponsibleAdultRequestMapper responsibleAdultRequestMapper, ResponsibleAdultResponseMapper responsibleAdultResponseMapper) {
+    private final ApplicationEventPublisher eventPublisher;
+
+    public ResponsibleAdultService(ResponsibleAdultRepository responsibleAdultRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, StudentRepository studentRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, ResponsibleAdultRequestMapper responsibleAdultRequestMapper, ResponsibleAdultResponseMapper responsibleAdultResponseMapper, ApplicationEventPublisher eventPublisher) {
         this.responsibleAdultRepository = responsibleAdultRepository;
         this.userAccountRepository = userAccountRepository;
+        this.customerRepository = customerRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
         this.customerTimeService = customerTimeService;
         this.responsibleAdultRequestMapper = responsibleAdultRequestMapper;
         this.responsibleAdultResponseMapper = responsibleAdultResponseMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -287,6 +296,10 @@ public class ResponsibleAdultService {
 
         responsibleAdult.addStudent(student);
         student.setStudentRelationshipType(studentRelationshipType);
+        student.setWithoutResponsibleSince(null);
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
 
         responsibleAdultRepository.save(responsibleAdult);
     }
@@ -309,8 +322,7 @@ public class ResponsibleAdultService {
 
         // busca o estudante para ser transferido
         Student student = studentRepository.findById(studentIdToTransfer)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Student não encontrado pelo ID: " + studentIdToTransfer));
+                .orElseThrow(() -> new EntityNotFoundException("Student não encontrado pelo ID: " + studentIdToTransfer));
 
         ResponsibleAdult studentCurrentResponsibleAdult = student.getResponsibleAdult();
 
@@ -321,13 +333,14 @@ public class ResponsibleAdultService {
 
         int studentAge = Period.between(student.getBirthdate(), today()).getYears();
 
-        // caso o estudante seja menor, necessário vincular um outro responsável a ele
-        if (studentAge < 18) {
-            log.info("Estudante menor de idade, necessário vincular um novo responsável.");
+        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
+
+        // caso o estudante seja menor e a config do customer exiga um vínculo com responsável, necessário vincular um outro a ele
+        if (studentAge < 18 && requireResponsibleForMinors) {
+            log.debug("Estudante menor de idade, necessário vincular um novo responsável.");
 
             ResponsibleAdult newResponsibleAdult = responsibleAdultRepository.findById(newResponsibleAdultId)
-                    .orElseThrow(() -> new EntityNotFoundException(
-                            "ResponsibleAdult não encontrado pelo ID: " + newResponsibleAdultId));
+                    .orElseThrow(() -> new EntityNotFoundException("ResponsibleAdult não encontrado pelo ID: " + newResponsibleAdultId));
 
             if (newResponsibleAdult.getStatus() == GeneralStatus.INACTIVE) {
                 throw new InactiveAccountException("O novo responsável está desativado no sistema");
@@ -346,6 +359,11 @@ public class ResponsibleAdultService {
             // adciona o novo
             newResponsibleAdult.addStudent(student);
         }
+
+        student.setWithoutResponsibleSince(null);
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
 
         // remove do atual
         currentResponsibleAdult.removeStudent(student);
@@ -366,12 +384,14 @@ public class ResponsibleAdultService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrado pelo ID: " + studentId));
 
+        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
+
         // valida mesmo customer
         validateSameCustomer(student.getCustomerId(), responsibleAdult.getCustomerId());
 
         int studentAge = Period.between(student.getBirthdate(), today()).getYears();
 
-        if (studentAge < 18) {
+        if (studentAge < 18 && requireResponsibleForMinors) {
             throw new MinorStudentResponsibleAdultTransferRequiredException("Não é possível seguir com a operação, é necessário vincular um novo responsável ao estudante menor de idade.");
         }
 
@@ -383,6 +403,11 @@ public class ResponsibleAdultService {
         }
 
         responsibleAdult.removeStudent(student);
+
+        student.setWithoutResponsibleSince(LocalDate.now());
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(studentId, student.getCustomerId()));
 
         responsibleAdultRepository.save(responsibleAdult);
     }

@@ -56,6 +56,8 @@ public class Student extends BaseTenantEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsible_adult_id")
     private ResponsibleAdult responsibleAdult;
+    @Column(name = "without_responsible_since")
+    private LocalDate withoutResponsibleSince;
     @CreatedDate
     private Instant createdAt;
     @LastModifiedDate
@@ -65,7 +67,7 @@ public class Student extends BaseTenantEntity {
     public Student() {
     }
 
-    public Student(UUID id, UserAccount userAccount, String name, String lastName, String telephone, Address address, String cpf, String profilePicture, LocalDate birthdate, GeneralStatus status, String poolOfEnrollment, StudentRelationshipType studentRelationshipType, ResponsibleAdult responsibleAdult, Instant createdAt, Instant updatedAt, Instant leftAt) {
+    public Student(UUID id, UserAccount userAccount, String name, String lastName, String telephone, Address address, String cpf, String profilePicture, LocalDate birthdate, GeneralStatus status, StudentRelationshipType studentRelationshipType, ResponsibleAdult responsibleAdult, LocalDate withoutResponsibleSince, Instant createdAt, Instant updatedAt, Instant leftAt) {
         this.id = id;
         this.userAccount = userAccount;
         this.name = name;
@@ -78,6 +80,7 @@ public class Student extends BaseTenantEntity {
         this.status = status;
         this.studentRelationshipType = studentRelationshipType;
         this.responsibleAdult = responsibleAdult;
+        this.withoutResponsibleSince = withoutResponsibleSince;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.leftAt = leftAt;
@@ -223,6 +226,14 @@ public class Student extends BaseTenantEntity {
 
     public void setResponsibleAdult(ResponsibleAdult responsibleAdult) {
         this.responsibleAdult = responsibleAdult;
+    }
+
+    public LocalDate getWithoutResponsibleSince() {
+        return withoutResponsibleSince;
+    }
+
+    public void setWithoutResponsibleSince(LocalDate withoutResponsibleSince) {
+        this.withoutResponsibleSince = withoutResponsibleSince;
     }
 
     public Instant getCreatedAt() {

@@ -1,13 +1,11 @@
 package com.travel_system.backend_app.repository;
 
-import com.travel_system.backend_app.interfaces.mappers.response.CustomerResponseMapper;
 import com.travel_system.backend_app.model.Driver;
 import com.travel_system.backend_app.model.dtos.ProfileRef;
 import com.travel_system.backend_app.model.dtos.response.DriverCnhExpirationDTO;
-import com.travel_system.backend_app.model.dtos.response.DriverResponseDTO;
 import com.travel_system.backend_app.model.enums.CnhCategory;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
-import com.travel_system.backend_app.model.enums.TravelStatus;
+import com.travel_system.backend_app.projections.PersonalEntityDataView;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,7 +14,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import javax.validation.constraints.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -128,4 +125,7 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
 
     @Query("SELECT d.id AS ownerId, d.customerId AS customerId FROM Driver d WHERE d.userAccount.id = :userAccountId")
     Optional<ProfileRef> findProfileRefByUserId(@Param("userAccountId") UUID userAccountId);
+
+    @Query("SELECT d.name AS name, d.lastName as lastName FROM Driver d WHERE d.userAccount.id = :userAccountId")
+    Optional<PersonalEntityDataView> getNameAndLastNameByUserAccountId(@Param("userAccountId") UUID userAccountId);
 }

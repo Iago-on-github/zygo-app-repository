@@ -6,6 +6,7 @@ import com.travel_system.backend_app.model.ResponsibleAdult;
 import com.travel_system.backend_app.model.Student;
 import com.travel_system.backend_app.model.dtos.ProfileRef;
 import com.travel_system.backend_app.model.dtos.response.StudentResponsibleAdultDTO;
+import com.travel_system.backend_app.model.enums.GeneralStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -99,4 +100,7 @@ public interface ResponsibleAdultRepository extends JpaRepository<ResponsibleAdu
 
     @Query("SELECT ra.id AS ownerId, ra.customerId AS customerId FROM ResponsibleAdult ra WHERE ra.userAccount.id = :userAccountId")
     Optional<ProfileRef> findProfileRefByUserId(@Param("userAccountId") UUID userAccountId);
+
+    @Query("SELECT COUNT (ra) > 0 FROM ResponsibleAdult ra WHERE ra.userAccount.id = :userAccountId AND ra.students IS NOT EMPTY AND ra.status = :status")
+    boolean existsByUserAccountIdAndStatusAndHasStudent(@Param("userAccountId") UUID userAccountId, @Param("status") GeneralStatus status);
 }

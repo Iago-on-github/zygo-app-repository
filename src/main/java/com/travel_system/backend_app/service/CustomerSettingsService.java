@@ -24,6 +24,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
@@ -171,7 +172,29 @@ public class CustomerSettingsService {
         Customer customer = findCustomer();
 
         if (dto.customerOptionalFunctionalities() != null) {
-            customer.setHealthDeclarationRequestEnabled(dto.customerOptionalFunctionalities().healthDeclarationRequestEnabled());
+
+            Boolean healthDeclarationRequestEnabled = dto.customerOptionalFunctionalities().healthDeclarationRequestEnabled();
+
+            if (healthDeclarationRequestEnabled != null) {
+                customer.setHealthDeclarationRequestEnabled(dto.customerOptionalFunctionalities().healthDeclarationRequestEnabled());
+            }
+
+            Boolean requireResponsibleForMinors = dto.customerOptionalFunctionalities().requireResponsibleForMinor();
+
+            // requerimento de responsáves p/ estudantes menores
+            if (requireResponsibleForMinors != null) {
+                // desligado -> ligado grava a data de ativação c/ o prazo recomeçando do zero
+                if (requireResponsibleForMinors && !customer.isRequireResponsibleForMinor()) {
+                    customer.setRequireResponsibleForMinor(true);
+                    customer.setRequireResponsibleForMinorSince(customerTimeService.today(customer.getId()));
+                }
+
+                // ligado -> desligado remove a data
+                if (!requireResponsibleForMinors && customer.isRequireResponsibleForMinor()) {
+                    customer.setRequireResponsibleForMinor(false);
+                    customer.setRequireResponsibleForMinorSince(null);
+                }
+            }
 
             if (dto.customerOptionalFunctionalities().registrationNotificationSettings() != null) {
                 // aqui é apenas setar o valor que chega, nunca pode ser nulo por ser int e tem um valor padrão de caso não inserido

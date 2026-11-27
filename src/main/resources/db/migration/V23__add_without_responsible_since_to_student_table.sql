@@ -1,0 +1,1 @@
+ALTER TABLE student_table ADD COLUMN IF NOT EXISTS without_responsible_since DATE;

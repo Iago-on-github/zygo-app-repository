@@ -61,6 +61,11 @@ public class CapturedAndCustomizedExceptions {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(AccountAnonymizedException.class)
+    public final ResponseEntity<StandardError> AccountAnonymizedException(AccountAnonymizedException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(ImageProcessingException.class)
     public final ResponseEntity<StandardError> ImageProcessingException(ImageProcessingException ex, WebRequest webRequest) {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
@@ -540,7 +545,7 @@ public class CapturedAndCustomizedExceptions {
                 ex.getMessage(),
                 webRequest.getDescription(false),
                 "ACCESS_RESTRICTED",
-                ex.getScope(),
+                ex.getAccessCategory(),
                 ex.getRestrictionLevel(),
                 ex.getRestrictions()
         );

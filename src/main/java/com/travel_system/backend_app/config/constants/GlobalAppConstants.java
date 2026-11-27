@@ -32,4 +32,10 @@ public class GlobalAppConstants {
 
     // invites
     public static final Duration INVITE_EXPIRES_AT = Duration.ofDays(1);
+
+    // inactivation
+    public static final long DAYS_UNTIL_INACTIVITY_LIMIT = 90; // usado como base no cálculo com lastActivityAt para definir o dia de bloqueio por inatividade
+    public static final long DAYS_UNTIL_ANONYMIZATION_LIMIT = 30; // usado como base no cálculo com inactivityAt para definir o dia anonimação da conta
+    public static final long DAYS_UNTIL_UNASSIGNED_REMOVAL_LIMIT = 90; // usado como base para realizar a desativação de uma conta unassigned
+    public static final long REMINDER_DAYS_BEFORE = 3; // usado como parâmetro para envios de notificações e emails X dias antes da ação de fato acontecer
 }

@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.service.strategies.leave_customer;
 
 import com.travel_system.backend_app.events.ClearRestrictionCacheEvent;
+import com.travel_system.backend_app.events.ResponsibleLinkChangedEvent;
 import com.travel_system.backend_app.exceptions.MinorStudentResponsibleAdultTransferRequiredException;
 import com.travel_system.backend_app.interfaces.LeaveCustomerStrategy;
 import com.travel_system.backend_app.model.ResponsibleAdult;
@@ -8,6 +9,7 @@ import com.travel_system.backend_app.model.Student;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.UserAccountType;
+import com.travel_system.backend_app.repository.CustomerRepository;
 import com.travel_system.backend_app.repository.ResponsibleAdultRepository;
 import com.travel_system.backend_app.service.CustomerTimeService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,13 +27,15 @@ import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.
 public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     private final ResponsibleAdultRepository responsibleAdultRepository;
+    private final CustomerRepository customerRepository;
 
     private final CustomerTimeService customerTimeService;
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public ResponsibleAdultLeaveCustomerStrategy(ResponsibleAdultRepository responsibleAdultRepository, CustomerTimeService customerTimeService, ApplicationEventPublisher eventPublisher) {
+    public ResponsibleAdultLeaveCustomerStrategy(ResponsibleAdultRepository responsibleAdultRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService, ApplicationEventPublisher eventPublisher) {
         this.responsibleAdultRepository = responsibleAdultRepository;
+        this.customerRepository = customerRepository;
         this.customerTimeService = customerTimeService;
         this.eventPublisher = eventPublisher;
     }
@@ -47,10 +51,12 @@ public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrat
 
         LocalDate today = customerTimeService.today();
 
-        // se tiver alunos menores de idade lança exception
+        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(responsible.getCustomerId());
+
+        // se tiver alunos menores de idade e o customer exigir vinculo lança exception
         boolean hasMinorStudent = responsible.getStudents().stream()
                 .map(Student::getBirthdate)
-                .anyMatch(birthdate -> birthdate == null || Period.between(birthdate, today).getYears() < 18);
+                .anyMatch(birthdate -> birthdate == null || Period.between(birthdate, today).getYears() < 18 && requireResponsibleForMinors);
 
         if (hasMinorStudent) {
             throw new MinorStudentResponsibleAdultTransferRequiredException("Existem alunos menores de idade vinculados a você. Peça ao administrador para indicar outro responsável antes de sair.");
@@ -65,7 +71,14 @@ public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrat
         for (Student student : responsible.getStudents()) {
             student.setResponsibleAdult(null);
             student.setStudentRelationshipType(null);
+
+            student.setResponsibleAdult(null);
+            student.setWithoutResponsibleSince(LocalDate.now());
+
+            // publica evento para limpeza de cache remanescente do serviço de restrições
+            eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
         }
+
         responsible.getStudents().clear();
 
         responsible.setUserAccount(null);
