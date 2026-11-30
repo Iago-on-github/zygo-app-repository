@@ -1,10 +1,7 @@
 package com.travel_system.backend_app.model;
 
 import com.travel_system.backend_app.infrastructure.BaseTenantEntity;
-import com.travel_system.backend_app.model.enums.InstitutionType;
-import com.travel_system.backend_app.model.enums.GeneralStatus;
-import com.travel_system.backend_app.model.enums.Shift;
-import com.travel_system.backend_app.model.enums.StudentRelationshipType;
+import com.travel_system.backend_app.model.enums.*;
 import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
 import org.springframework.data.annotation.CreatedDate;
@@ -58,6 +55,9 @@ public class Student extends BaseTenantEntity {
     private ResponsibleAdult responsibleAdult;
     @Column(name = "without_responsible_since")
     private LocalDate withoutResponsibleSince;
+    @Enumerated(EnumType.STRING)
+    private MinorResponsibleWarningStage minorResponsibleWarningStage;
+    private LocalDate minorResponsibleWarnedLimitDate;
     @CreatedDate
     private Instant createdAt;
     @LastModifiedDate
@@ -67,7 +67,7 @@ public class Student extends BaseTenantEntity {
     public Student() {
     }
 
-    public Student(UUID id, UserAccount userAccount, String name, String lastName, String telephone, Address address, String cpf, String profilePicture, LocalDate birthdate, GeneralStatus status, StudentRelationshipType studentRelationshipType, ResponsibleAdult responsibleAdult, LocalDate withoutResponsibleSince, Instant createdAt, Instant updatedAt, Instant leftAt) {
+    public Student(UUID id, UserAccount userAccount, String name, String lastName, String telephone, Address address, String cpf, String profilePicture, LocalDate birthdate, GeneralStatus status, ResponsibleAdult responsibleAdult, LocalDate withoutResponsibleSince, MinorResponsibleWarningStage minorResponsibleWarningStage, LocalDate minorResponsibleWarnedLimitDate, Instant createdAt, Instant updatedAt, Instant leftAt, StudentRelationshipType studentRelationshipType) {
         this.id = id;
         this.userAccount = userAccount;
         this.name = name;
@@ -78,12 +78,14 @@ public class Student extends BaseTenantEntity {
         this.profilePicture = profilePicture;
         this.birthdate = birthdate;
         this.status = status;
-        this.studentRelationshipType = studentRelationshipType;
         this.responsibleAdult = responsibleAdult;
         this.withoutResponsibleSince = withoutResponsibleSince;
+        this.minorResponsibleWarningStage = minorResponsibleWarningStage;
+        this.minorResponsibleWarnedLimitDate = minorResponsibleWarnedLimitDate;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.leftAt = leftAt;
+        this.studentRelationshipType = studentRelationshipType;
     }
 
     public StudentEnrollment addEnrollment(InstitutionCourse course, String poolOfEnrollment) {
@@ -234,6 +236,22 @@ public class Student extends BaseTenantEntity {
 
     public void setWithoutResponsibleSince(LocalDate withoutResponsibleSince) {
         this.withoutResponsibleSince = withoutResponsibleSince;
+    }
+
+    public MinorResponsibleWarningStage getMinorResponsibleWarningStage() {
+        return minorResponsibleWarningStage;
+    }
+
+    public void setMinorResponsibleWarningStage(MinorResponsibleWarningStage minorResponsibleWarningStage) {
+        this.minorResponsibleWarningStage = minorResponsibleWarningStage;
+    }
+
+    public LocalDate getMinorResponsibleWarnedLimitDate() {
+        return minorResponsibleWarnedLimitDate;
+    }
+
+    public void setMinorResponsibleWarnedLimitDate(LocalDate minorResponsibleWarnedLimitDate) {
+        this.minorResponsibleWarnedLimitDate = minorResponsibleWarnedLimitDate;
     }
 
     public Instant getCreatedAt() {

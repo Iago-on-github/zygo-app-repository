@@ -10,6 +10,7 @@ import com.travel_system.backend_app.model.enums.InstitutionType;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.projections.MinorResponsibleView;
 import com.travel_system.backend_app.projections.StudentMinorView;
+import com.travel_system.backend_app.projections.StudentResponsibleRequirementView;
 import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -204,4 +205,18 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
         WHERE s.id = :studentId
         """)
     Optional<MinorResponsibleView> findMinorResponsibleView(@Param("studentId") UUID studentId);
+
+    @Query("""
+        SELECT s.id AS studentId, s.userAccount.id AS userAccountId, s.customerId AS customerId, s.birthdate AS birthdate, 
+                s.withoutResponsibleSince AS withoutResponsibleSince, c.requireResponsibleForMinorSince AS requireResponsibleForMinorSince, s.minorResponsibleWarningStage AS minorResponsibleWarningStage,
+                        s.minorResponsibleWarnedLimitDate AS minorResponsibleWarnedLimitDate
+        FROM Student s                        
+        JOIN Customer c ON s.customerId = c.id         
+             WHERE c.requireResponsibleForMinor = TRUE 
+             AND s.responsibleAdult IS NULL
+             AND s.birthdate > :minorBirthDate          
+             AND s.userAccount.anonymizedAt IS NULL
+                """)
+    List<StudentResponsibleRequirementView> findResponsibleRequirementCandidates(@Param("minorBirthDate") LocalDate minorBirthDate);
+
 }

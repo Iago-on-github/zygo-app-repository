@@ -2,6 +2,7 @@ package com.travel_system.backend_app.controller.develop;
 
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.jobs.InactivityAccountJobs;
+import com.travel_system.backend_app.jobs.MinorStudentJobs;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDetailsDTO;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDeviationDTO;
 import com.travel_system.backend_app.model.dtos.mensageria.StudentProximityNotificationMessage;
@@ -40,14 +41,16 @@ public class DevSandboxController {
     private final FirebaseNotificationSender firebaseNotificationSender;
 
     private final InactivityAccountJobs inactivityAccountJobs;
+    private final MinorStudentJobs minorStudentJobs;
 
-    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, FirebaseNotificationSender firebaseNotificationSender, InactivityAccountJobs inactivityAccountJobs) {
+    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, FirebaseNotificationSender firebaseNotificationSender, InactivityAccountJobs inactivityAccountJobs, MinorStudentJobs minorStudentJobs) {
         this.travelTrackingService = travelTrackingService;
         this.routeCalculationService = routeCalculationService;
         this.mapboxAPIService = mapboxAPIService;
         this.pushNotificationService = pushNotificationService;
         this.firebaseNotificationSender = firebaseNotificationSender;
         this.inactivityAccountJobs = inactivityAccountJobs;
+        this.minorStudentJobs = minorStudentJobs;
     }
 
     @GetMapping("/{travelId}/location")
@@ -100,6 +103,13 @@ public class DevSandboxController {
                 Map.of());
 
         firebaseNotificationSender.sendSystemNotification(systemPushNotificationCommandDTO);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/responsible-reminder/run")
+    public ResponseEntity<Void> runRequireResponsibleReminderJob() {
+        minorStudentJobs.sendRequireResponsibleReminder();
 
         return ResponseEntity.noContent().build();
     }

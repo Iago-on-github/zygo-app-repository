@@ -19,6 +19,7 @@ import java.util.Optional;
 * polítcas que definem como deve-se lidar com situações atipcas ao bloqueio, como aguardo de renovação e situações onde não existe um próxmo periódo
 * */
 
+@Component
 public class RegistrationClosurePolicy {
 
     public RegistrationClosurePolicy() {

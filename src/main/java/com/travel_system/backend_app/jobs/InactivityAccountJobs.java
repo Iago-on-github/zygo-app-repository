@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.jobs;
 
+import com.travel_system.backend_app.config.constants.SchedulerConstraints;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.ProfileRef;
@@ -48,7 +49,7 @@ public class InactivityAccountJobs {
     /*
     * roda dirariamente fora do horário dos demais jobs
     * */
-    @Scheduled(cron = "0 0 02 * * *", zone = "America/Sao_Paulo") // executa todos os dias as 02h da manha de sp
+    @Scheduled(cron = "0 0 02 * * *", zone = SchedulerConstraints.SCHEDULER_ZONE) // executa todos os dias as 02h da manha de sp
     public void inactiveAccountJobs() {
         Instant now = customerTimeService.instant();
 

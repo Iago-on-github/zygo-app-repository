@@ -4,6 +4,7 @@ import com.travel_system.backend_app.model.dtos.ownApi.*;
 import com.travel_system.backend_app.model.enums.EffectiveRegistrationStatus;
 import com.travel_system.backend_app.model.enums.RegistrationGraceReason;
 import com.travel_system.backend_app.model.enums.RegistrationRequestType;
+import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import java.util.Optional;
 * realiza os cálculos de periodo vigente, carência, etc, e os mantém separados
 * */
 
+@Component
 public class RegistrationStatusEvaluator {
 
     private RegistrationStatusEvaluator() {

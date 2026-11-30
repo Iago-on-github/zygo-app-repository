@@ -12,5 +12,6 @@ public enum FrontRoutesConstants {
 
     LOGIN, // rota para o login
     ADMIN_DRIVERS, // rota para o gerenciamento de motoristas
+    CONFIGURATIONS // rota para as configurações da conta do usuário
 
 }

@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.rules;
 
+import com.travel_system.backend_app.config.constants.MinorStudentsConstraint;
 import com.travel_system.backend_app.interfaces.RestrictionRule;
 import com.travel_system.backend_app.model.Customer;
 import com.travel_system.backend_app.model.dtos.ownApi.AccessRestriction;
@@ -33,7 +34,6 @@ import java.util.UUID;
 public class MinorWithoutResponsibleRule implements RestrictionRule {
     private final Logger log = LoggerFactory.getLogger(MinorWithoutResponsibleRule.class);
 
-    private static final int MINOR_RESPONSIBLE_DEADLINE_DAYS = 30;
     private static final int ADULT_AGE = 18;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -118,7 +118,7 @@ public class MinorWithoutResponsibleRule implements RestrictionRule {
                 ? requiredSince
                 : withoutResponsibleSince;
 
-        return start.plusDays(MINOR_RESPONSIBLE_DEADLINE_DAYS);
+        return start.plusDays(MinorStudentsConstraint.MINOR_RESPONSIBLE_DEADLINE_DAYS);
     }
 
     // até o último dia permitido lida como aviso, após isso como bloqueio de embarque
