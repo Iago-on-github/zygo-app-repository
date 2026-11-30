@@ -5,12 +5,11 @@ import com.travel_system.backend_app.model.dtos.notifications.SystemPushNotifica
 import com.travel_system.backend_app.model.enums.Priority;
 import com.travel_system.backend_app.model.enums.RegistrationRequestType;
 import com.travel_system.backend_app.model.enums.SystemNotificationAudience;
-import com.travel_system.backend_app.resolvers.OwnerNotificationRecipientResolver;
+import com.travel_system.backend_app.resolvers.OwnerRecipientResolver;
 import com.travel_system.backend_app.utils.DateTimeFormats;
 import com.travel_system.backend_app.utils.FirebaseNotificationSender;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -18,14 +17,14 @@ import java.util.UUID;
 @Service
 public class RegistrationDocumentNotificationService {
 
-    private final OwnerNotificationRecipientResolver ownerNotificationRecipientResolver;
+    private final OwnerRecipientResolver ownerRecipientResolver;
 
     private final DateTimeFormats dateTimeFormats;
 
     private final FirebaseNotificationSender firebaseNotificationSender;
 
-    public RegistrationDocumentNotificationService(OwnerNotificationRecipientResolver ownerNotificationRecipientResolver, DateTimeFormats dateTimeFormats, FirebaseNotificationSender firebaseNotificationSender) {
-        this.ownerNotificationRecipientResolver = ownerNotificationRecipientResolver;
+    public RegistrationDocumentNotificationService(OwnerRecipientResolver ownerRecipientResolver, DateTimeFormats dateTimeFormats, FirebaseNotificationSender firebaseNotificationSender) {
+        this.ownerRecipientResolver = ownerRecipientResolver;
         this.dateTimeFormats = dateTimeFormats;
         this.firebaseNotificationSender = firebaseNotificationSender;
     }
@@ -84,7 +83,7 @@ public class RegistrationDocumentNotificationService {
                 "endTerm", validUntilInfo
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.ownerBuilt())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.ownerBuilt())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -115,7 +114,7 @@ public class RegistrationDocumentNotificationService {
             data.put("resubmitDeadline", dto.resubmitAfterRejectionDate().toString());
         }
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.ownerBuilt())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.ownerBuilt())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.HIGH, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -134,7 +133,7 @@ public class RegistrationDocumentNotificationService {
                 "registrationNumber", dto.registrationNumber()
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.ownerBuilt())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.ownerBuilt())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -175,13 +174,14 @@ public class RegistrationDocumentNotificationService {
                 "graceEnd", dto.graceEnd().toString()
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.ownerBuilt())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.ownerBuilt())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.HIGH, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
         }
     }
 
+    // envia para o administrador para que ele consiga entrar em contato e resolver a situação o quanto antes caso necessário
     public void sendNotifyAdminWhenRegistrationBlockWarningDays(RegistrationBlockWarningEvent dto) {
         SystemNotificationAudience allCustomerAdmins = SystemNotificationAudience.ALL_CUSTOMER_ADMINS;
 
@@ -227,7 +227,7 @@ public class RegistrationDocumentNotificationService {
             priority = Priority.HIGH;
         }
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.owner())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.owner())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, priority, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -237,7 +237,7 @@ public class RegistrationDocumentNotificationService {
     public void sendNotifyOwnerWhenRenewalWindowOpened(RegistrationRenewalWindowOpenedEvent dto) {
         SystemNotificationAudience specificUserAccount = SystemNotificationAudience.SPECIFIC_USER_ACCOUNT;
 
-        String title = "Renovação de matrícula disponível";
+        String title = "Período de renovação de matrícula disponível";
         String message = "A renovação da sua matrícula já está disponível. Sua matrícula vale até " + dateTimeFormats.localDateFormat(dto.termEnd()) + ". Renove antes dessa data para não haver interrupções.";
         String link = "/registration/" + dto.customerId() + "/renewal-window-opened";
 
@@ -246,7 +246,7 @@ public class RegistrationDocumentNotificationService {
                 "termEnd", dto.termEnd().toString()
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.owner())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.owner())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -266,7 +266,7 @@ public class RegistrationDocumentNotificationService {
                 "graceEnd", dto.graceEnd().toString()
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.owner())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.owner())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, null, null, null, null, userAccountId, title, message, link, Priority.HIGH, data);
 
             firebaseNotificationSender.sendSystemNotification(command);

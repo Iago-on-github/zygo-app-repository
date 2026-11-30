@@ -128,4 +128,7 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
 
     @Query("SELECT d.name AS name, d.lastName as lastName FROM Driver d WHERE d.userAccount.id = :userAccountId")
     Optional<PersonalEntityDataView> getNameAndLastNameByUserAccountId(@Param("userAccountId") UUID userAccountId);
+
+    @Query("SELECT d.userAccount.email FROM Driver d WHERE d.id = :driverId")
+    String findEmailById(@Param("driverId") UUID driverId);
 }

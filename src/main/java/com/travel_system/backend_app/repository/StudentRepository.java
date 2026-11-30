@@ -8,6 +8,7 @@ import com.travel_system.backend_app.model.dtos.response.StudentResponseDTO;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.InstitutionType;
 import com.travel_system.backend_app.model.enums.Shift;
+import com.travel_system.backend_app.projections.MinorResponsibleView;
 import com.travel_system.backend_app.projections.StudentMinorView;
 import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.domain.Page;
@@ -188,4 +189,19 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
           AND s.customerId = :customerId
         """)
     Optional<StudentMinorView> findMinorViewById(@Param("studentId") UUID studentId, @Param("customerId") UUID customerId);
+
+    @Query("SELECT s.userAccount.email FROM Student s WHERE s.id = :studentId")
+    String findEmailById(@Param("studentId") UUID studentId);
+
+    @Query("""
+        SELECT s.name AS studentName,
+               s.birthdate AS birthdate,
+               s.customerId AS customerId,
+               ua.email AS responsibleEmail
+        FROM Student s
+        JOIN s.responsibleAdult ra
+        JOIN ra.userAccount ua
+        WHERE s.id = :studentId
+        """)
+    Optional<MinorResponsibleView> findMinorResponsibleView(@Param("studentId") UUID studentId);
 }

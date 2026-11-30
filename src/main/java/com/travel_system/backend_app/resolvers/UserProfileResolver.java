@@ -192,6 +192,14 @@ public class UserProfileResolver {
         return Optional.empty();
     }
 
+    public String getOwnerEmail(OwnerBuilt ownerBuilt) {
+        if (ownerBuilt.type() == OwnerType.STUDENT) {
+            return studentRepository.findEmailById(ownerBuilt.id());
+        }
+
+        return driverRepository.findEmailById(ownerBuilt.id());
+    }
+
     private String fullName(String name, String lastName) {
         return Stream.of(name, lastName)
                 .filter(Objects::nonNull)

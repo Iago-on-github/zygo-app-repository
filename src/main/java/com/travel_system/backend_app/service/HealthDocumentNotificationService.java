@@ -4,7 +4,7 @@ import com.travel_system.backend_app.events.documents.*;
 import com.travel_system.backend_app.model.dtos.notifications.SystemPushNotificationCommandDTO;
 import com.travel_system.backend_app.model.enums.Priority;
 import com.travel_system.backend_app.model.enums.SystemNotificationAudience;
-import com.travel_system.backend_app.resolvers.OwnerNotificationRecipientResolver;
+import com.travel_system.backend_app.resolvers.OwnerRecipientResolver;
 import com.travel_system.backend_app.utils.DateTimeFormats;
 import com.travel_system.backend_app.utils.FirebaseNotificationSender;
 import org.springframework.stereotype.Component;
@@ -17,13 +17,13 @@ import java.util.UUID;
 @Component
 public class HealthDocumentNotificationService {
 
-    private final OwnerNotificationRecipientResolver ownerNotificationRecipientResolver;
+    private final OwnerRecipientResolver ownerRecipientResolver;
 
     private final FirebaseNotificationSender firebaseNotificationSender;
     private final DateTimeFormats timeFormats;
 
-    public HealthDocumentNotificationService(OwnerNotificationRecipientResolver ownerNotificationRecipientResolver, FirebaseNotificationSender firebaseNotificationSender, DateTimeFormats timeFormats) {
-        this.ownerNotificationRecipientResolver = ownerNotificationRecipientResolver;
+    public HealthDocumentNotificationService(OwnerRecipientResolver ownerRecipientResolver, FirebaseNotificationSender firebaseNotificationSender, DateTimeFormats timeFormats) {
+        this.ownerRecipientResolver = ownerRecipientResolver;
         this.firebaseNotificationSender = firebaseNotificationSender;
         this.timeFormats = timeFormats;
     }
@@ -69,7 +69,7 @@ public class HealthDocumentNotificationService {
 
         }
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.owner())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.owner())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, dto.customerId(), null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -90,7 +90,7 @@ public class HealthDocumentNotificationService {
                 "ownerId", dto.owner().id().toString()
         );
 
-        for (UUID userAccountId : ownerNotificationRecipientResolver.resolve(dto.owner())) {
+        for (UUID userAccountId : ownerRecipientResolver.resolve(dto.owner())) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, dto.customerId(), null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);
 
             firebaseNotificationSender.sendSystemNotification(command);
@@ -135,7 +135,7 @@ public class HealthDocumentNotificationService {
     }
 
     public void sendPendingItemsReminder(HealthPendingItemsReminderEvent dto) {
-        List<UUID> recipients = ownerNotificationRecipientResolver.resolve(dto.owner());
+        List<UUID> recipients = ownerRecipientResolver.resolve(dto.owner());
 
         String title = "Pendências de saúde";
         String message = dto.pendingCount() == 1 ? "Existe 1 pendência na ficha de saúde. Toque para ver." : "Existem " + dto.pendingCount() + " pendências na ficha de saúde. Toque para ver.";
@@ -156,7 +156,7 @@ public class HealthDocumentNotificationService {
     }
 
     public void sendNotifyOwnerOnDocumentExpire(HealthDocumentExpiredEvent dto) {
-        List<UUID> resolve = ownerNotificationRecipientResolver.resolve(dto.owner());
+        List<UUID> resolve = ownerRecipientResolver.resolve(dto.owner());
 
         String title = "Lembrete de documento expirado";
         String message = "Existe ao menos um documento expirado na sua conta. Verifique o seu espaço de Documentos";
@@ -187,7 +187,7 @@ public class HealthDocumentNotificationService {
                 "declarationId", dto.declarationId().toString()
         );
 
-        List<UUID> resolve = ownerNotificationRecipientResolver.resolve(dto.owner());
+        List<UUID> resolve = ownerRecipientResolver.resolve(dto.owner());
 
         for (UUID userAccountId : resolve) {
             SystemPushNotificationCommandDTO command = new SystemPushNotificationCommandDTO(specificUserAccount, dto.customerId(), null, null, null, userAccountId, title, message, link, Priority.NORMAL, data);

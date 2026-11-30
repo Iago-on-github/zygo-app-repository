@@ -363,7 +363,8 @@ public class RegistrationDocumentLifecycleService {
     private void applyAction(RegistrationSnapshot snapshot, RegistrationLifecycleAction action, RegistrationSettings settings, UUID customerId) {
         TransportRegistration registration = transportRegistrationRepository.findByIdForUpdate(snapshot.registrationId()).orElse(null);
 
-        if (registration == null || registration.getStatus() != TransportRegistrationStatus.ACTIVE) {
+        // manda também para inactive
+        if (registration == null || registration.getStatus() != TransportRegistrationStatus.ACTIVE || registration.getStatus() != TransportRegistrationStatus.INACTIVE) {
             return;
         }
 
@@ -415,7 +416,7 @@ public class RegistrationDocumentLifecycleService {
 
                 // envia notificação para o admin apenas uma vez quando é compatível com o bloqueio
                 // envia notificação para o dono sempre que o estagio atual for menor que o período de aviso de bloqueio
-                eventPublisher.publishEvent(new RegistrationBlockWarningEvent(registration.getId(), customerId, owner, registration.getRegistrationNumber(), graceEnd, notifyOwner, notifyAdmin));
+                eventPublisher.publishEvent(new RegistrationBlockWarningEvent(registration.getId(), customerId, registration.getStatus(), owner, registration.getRegistrationNumber(), graceEnd, notifyOwner, notifyAdmin));
             }
 
             // avisos ao owner grava o estágio e publica o evento correspondente
@@ -433,10 +434,10 @@ public class RegistrationDocumentLifecycleService {
                 * */
                 eventPublisher.publishEvent(
                         switch (action) {
-                            case GRACE_STARTED -> new RegistrationGraceStartedEvent(registration.getId(), customerId, owner, termEnd, graceEnd);
-                            case WINDOW_OPENED -> new RegistrationRenewalWindowOpenedEvent(registration.getId(), customerId, owner, termEnd);
+                            case GRACE_STARTED -> new RegistrationGraceStartedEvent(registration.getId(), registration.getStatus(), customerId, owner, termEnd, graceEnd);
+                            case WINDOW_OPENED -> new RegistrationRenewalWindowOpenedEvent(registration.getId(), registration.getStatus(), customerId, owner, termEnd);
 
-                            default -> new RegistrationExpiringEvent(registration.getId(), customerId, owner, termEnd, ChronoUnit.DAYS.between(customerTimeService.today(), termEnd), openRequest != null);
+                            default -> new RegistrationExpiringEvent(registration.getId(), registration.getStatus(), customerId, owner, termEnd, ChronoUnit.DAYS.between(customerTimeService.today(), termEnd), openRequest != null);
                     }
                 );
             }

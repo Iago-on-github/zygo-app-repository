@@ -3,6 +3,7 @@ package com.travel_system.backend_app.service;
 import com.travel_system.backend_app.events.send_emails.SensitiveOperationCreatedEvent;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
+import com.travel_system.backend_app.model.enums.TransportRegistrationStatus;
 import com.travel_system.backend_app.utils.DateTimeFormats;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 @Service
@@ -28,10 +30,7 @@ public class EmailService {
     @Value("${app.base-url}")
     private String baseUrl;
 
-    public EmailService(
-            JavaMailSender mailSender,
-            DateTimeFormats dateTimeFormats
-    ) {
+    public EmailService(JavaMailSender mailSender, DateTimeFormats dateTimeFormats) {
         this.mailSender = mailSender;
         this.dateTimeFormats = dateTimeFormats;
     }
@@ -318,6 +317,280 @@ public class EmailService {
                 body
         );
     }
+
+    // =========================================================
+    // TRANSPORT REGISTRATION
+    // =========================================================
+
+    public void sendRegistrationRenewalWindowOpened(String ownerEmail, LocalDate termEnd) {
+        String link = baseUrl + "/renewal/opened";
+
+        String body = """
+                <p>Olá!</p>
+
+                <p>Estamos entrando em contato para informar que o período para renovação de matrícula está aberta. Atualmente a sua matrícula está INATIVA.</p>
+
+                <div class="info-box warning-box">
+                    <p><strong>O período vale até:</strong> %s</p>
+                </div>
+
+                <p>Renove a sua matrícula antes da data informada para manter a sua conta funcional.</p>
+
+                %s
+                """.formatted(
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                ownerEmail,
+                "Aviso importante: Período de renovação de matrícula aberto",
+                "Você está com a matrícula inativa, e pode renova-la já.",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationRenewalWindowOpenedToResponsible(String responsibleEmail, String studentName, LocalDate termEnd) {
+        String link = baseUrl + "/renewal/opened";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o período de renovação de matrícula já está aberto. Identificamos que a matrícula do estudante <strong>%s</strong> encontra-se <strong>INATIVA</strong>.</p>
+
+            <p>É importante regularizar a situação dentro do prazo para garantir a continuidade do acesso aos serviços de transporte.</p>
+
+            <div class="info-box warning-box">
+                <p><strong>Estudante:</strong> %s</p>
+                <p><strong>Prazo para renovação:</strong> %s</p>
+            </div>
+
+            <p>Realize a renovação antes da data informada para manter o funcionamento normal do serviço.</p>
+
+            %s
+            """.formatted(
+                escapeHtml(studentName),
+                escapeHtml(studentName),
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                responsibleEmail,
+                "Aviso importante: Período de renovação de matrícula aberto",
+                "A matrícula de " + studentName + " está inativa e já pode ser renovada.",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationExpiring(String ownerEmail, LocalDate termEnd, long daysLeft) {
+        String link = baseUrl + "/renewal/expiring";
+
+        String body = """
+                <p>Olá!</p>
+
+                <p>Estamos entrando em contato para informar que o período para renovação da matrícula está acabando. Você tem %s dias restantes para renovação.
+                Atualmente a sua matrícula está INATIVA.</p>
+
+                <div class="info-box warning-box">
+                    <p><strong>O período vale até:</strong> %s</p>
+                </div>
+
+                <p>Renove a sua matrícula antes da data informada para manter a sua conta funcional.</p>
+
+                %s
+                """.formatted(
+                escapeHtml(String.valueOf(daysLeft)),
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                ownerEmail,
+                "Aviso importante: Período para renovação da matrícula expirando",
+                "Você está com a matrícula inativa, e pode renova-la já antes de acabar o prazo",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationExpiringToResponsible(String responsibleEmail, String studentName, LocalDate termEnd, long daysLeft) {
+        String link = baseUrl + "/renewal/expiring";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Estamos entrando em contato para lembrar que o prazo para renovação da matrícula do estudante <strong>%s</strong> está chegando ao fim.</p>
+
+            <p>Atualmente, a matrícula do estudante encontra-se <strong>INATIVA</strong>. Você tem <strong>%s dias restantes</strong> para realizar a renovação e regularizar a situação.</p>
+
+            <div class="info-box warning-box">
+                <p><strong>Estudante:</strong> %s</p>
+                <p><strong>Prazo final para renovação:</strong> %s</p>
+            </div>
+
+            <p>Recomendamos que a renovação seja realizada o quanto antes, evitando que o prazo expire e garantindo a continuidade do acesso aos serviços de transporte.</p>
+
+            %s
+            """.formatted(
+                escapeHtml(studentName),
+                escapeHtml(String.valueOf(daysLeft)),
+                escapeHtml(studentName),
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                responsibleEmail,
+                "Atenção: Prazo para renovação de matrícula próximo do fim",
+                "A matrícula de " + studentName + " precisa ser renovada. Restam " + daysLeft + " dias.",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationGracePeriodStarted(String ownerEmail, LocalDate termEnd, LocalDate graceEnd) {
+        String link = baseUrl + "/renewal/grace-started";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o prazo regular para renovação da sua matrícula já expirou. Entretanto, você ainda está dentro do período de tolerância e poderá regularizar sua matrícula até a data indicada abaixo.</p>
+
+            <div class="info-box warning-box">
+                <p><strong>Situação da matrícula:</strong> INATIVA</p>
+                <p><strong>Prazo regular encerrado em:</strong> %s</p>
+                <p><strong>Prazo final para renovação:</strong> %s</p>
+            </div>
+
+            <p>É importante realizar a renovação dentro do período de tolerância para evitar o bloqueio do acesso aos serviços de transporte.</p>
+
+            %s
+            """.formatted(
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                escapeHtml(dateTimeFormats.localDateFormat(graceEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                ownerEmail,
+                "Atenção: Período de tolerância para renovação iniciado",
+                "O prazo regular da sua matrícula expirou. Você ainda pode renová-la até " +
+                        dateTimeFormats.localDateFormat(graceEnd) + ".",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationGracePeriodStartedToResponsible(String responsibleEmail, String studentName, LocalDate termEnd, LocalDate graceEnd) {
+        String link = baseUrl + "/renewal/grace-started";
+
+        String body = """
+            <p>Olá!</p>
+            
+            <p>Informamos que o prazo regular para renovação da matrícula do estudante <strong>%s</strong> já expirou. Entretanto, ainda está dentro do período de tolerância, sendo possível regularizar a matrícula até a data indicada abaixo.</p>
+            
+            <div class="info-box warning-box">
+                <p><strong>Estudante:</strong> %s</p>
+                <p><strong>Situação da matrícula:</strong> INATIVA</p>
+                <p><strong>Prazo regular encerrado em:</strong> %s</p>
+                <p><strong>Prazo final para renovação:</strong> %s</p>
+            </div>
+            
+            <p>Recomendamos que a renovação seja realizada dentro do período de tolerância, evitando o bloqueio do acesso do estudante aos serviços de transporte.</p>
+            %s
+            """.formatted(
+                escapeHtml(studentName),
+                escapeHtml(studentName),
+                escapeHtml(dateTimeFormats.localDateFormat(termEnd)),
+                escapeHtml(dateTimeFormats.localDateFormat(graceEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                responsibleEmail,
+                "Atenção: Período de tolerância para renovação iniciado",
+                "A matrícula de " + studentName + " está inativa e pode ser renovada até " +
+                        dateTimeFormats.localDateFormat(graceEnd) + ".",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationBlockWarning(String ownerEmail, String registrationNumber, LocalDate graceEnd) {
+        String link = baseUrl + "/renewal/block-approaching";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o prazo regular para renovação da sua matrícula já expirou e que ela está próxima de ser bloqueada. Entretanto, você ainda poderá regularizar sua situação até a data indicada abaixo.</p>
+
+            <div class="info-box warning-box">
+                <p><strong>Situação da matrícula:</strong> INATIVA</p>
+                <p><strong>Número da matrícula:</strong> %s</p>
+                <p><strong>Prazo final para renovação:</strong> %s</p>
+            </div>
+
+            <p>Realize a renovação dentro do período de tolerância para evitar o bloqueio do acesso aos serviços de transporte.</p>
+
+            %s
+            """.formatted(
+                escapeHtml(registrationNumber),
+                escapeHtml(dateTimeFormats.localDateFormat(graceEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                ownerEmail,
+                "Atenção: Sua matrícula está próxima de ser bloqueada",
+                "O prazo regular para renovação expirou. Regularize sua matrícula até " +
+                        dateTimeFormats.localDateFormat(graceEnd) + " para evitar o bloqueio.",
+                "",
+                body
+        );
+    }
+
+    public void sendRegistrationBlockWarningToResponsible(String responsibleEmail, String studentName, String registrationNumber, LocalDate graceEnd) {
+        String link = baseUrl + "/renewal/block-approaching";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Estamos entrando em contato para informar que a matrícula do estudante <strong>%s</strong> está próxima de ser bloqueada, pois o prazo regular para renovação já expirou.</p>
+
+            <p>Entretanto, ainda é possível regularizar a situação dentro do período de tolerância, até a data indicada abaixo.</p>
+
+            <div class="info-box warning-box">
+                <p><strong>Estudante:</strong> %s</p>
+                <p><strong>Situação da matrícula:</strong> INATIVA</p>
+                <p><strong>Número da matrícula:</strong> %s</p>
+                <p><strong>Prazo final para renovação:</strong> %s</p>
+            </div>
+
+            <p>Recomendamos que a renovação seja realizada o quanto antes. Caso o prazo expire sem a regularização, o acesso do estudante aos serviços de transporte será bloqueado.</p>
+
+            %s
+            """.formatted(
+                escapeHtml(studentName),
+                escapeHtml(studentName),
+                escapeHtml(registrationNumber),
+                escapeHtml(dateTimeFormats.localDateFormat(graceEnd)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                responsibleEmail,
+                "Atenção: Matrícula de " + studentName + " próxima de ser bloqueada",
+                "A matrícula de " + studentName + " precisa ser renovada até " +
+                        dateTimeFormats.localDateFormat(graceEnd) + " para evitar o bloqueio.",
+                "",
+                body
+        );
+    }
+
+
 
     // =========================================================
     // EMAIL STRUCTURE
