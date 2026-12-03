@@ -1,6 +1,6 @@
 package com.travel_system.backend_app.model.dtos.invitation.responsible;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 public record ResponsibleAdultProfileDTO(
         @Valid

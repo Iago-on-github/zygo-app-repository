@@ -2,7 +2,7 @@ package com.travel_system.backend_app.model.dtos.request;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record CustomerTermUpdateDTO(

@@ -17,7 +17,7 @@ public interface DriverRequestMapper {
     @Mapping(target = "name", source = "driverAccept.name")
     @Mapping(target = "cpf", source = "driverAccept.cpf")
     @Mapping(target = "lastName", source = "driverAccept.lastName")
-    @Mapping(target = "telephone", source = "driverAccept.telephone")
+    @Mapping(target = "telephone", ignore = true)
     @Mapping(target = "birthdate", source = "driverAccept.birthdate")
     @Mapping(target = "areaOfActivity", source = "driverInvitation.areaOfActivity")
     @Mapping(target = "driverShifts", source = "driverInvitation.driverShifts")

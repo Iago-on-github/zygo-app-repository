@@ -20,7 +20,7 @@ public interface StudentRequestMapper {
     @Mapping(target = "cpf", source = "studentAccept.cpf")
     @Mapping(target = "address", source = "studentAccept.addressRequest")
     @Mapping(target = "lastName", source = "studentAccept.lastName")
-    @Mapping(target = "telephone", source = "studentAccept.telephone")
+    @Mapping(target = "telephone", ignore = true)
     @Mapping(target = "birthdate", source = "studentAccept.birthdate")
     Student toEntity(StudentProfileDTO studentProfileDTO);
 

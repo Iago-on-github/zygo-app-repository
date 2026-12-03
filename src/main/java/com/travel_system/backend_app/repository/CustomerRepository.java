@@ -12,10 +12,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Repository;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;

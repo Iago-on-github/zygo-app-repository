@@ -153,6 +153,7 @@ public class DriverService {
 
         Driver driver = driverRequestMapper.toEntity(dto);
 
+        driver.setTelephone(dto.driverAccept().telephone());
         driver.setUserAccount(userAccount);
         driver.assignCustomer(customerId);
         driver.setStatus(GeneralStatus.ACTIVE);

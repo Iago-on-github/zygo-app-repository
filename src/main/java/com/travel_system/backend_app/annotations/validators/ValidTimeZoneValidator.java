@@ -2,8 +2,8 @@ package com.travel_system.backend_app.annotations.validators;
 
 import com.travel_system.backend_app.annotations.ValidTimeZone;
 
-import javax.validation.ConstraintValidator;
-import javax.validation.ConstraintValidatorContext;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
 import java.time.ZoneId;
 import java.util.Set;
 

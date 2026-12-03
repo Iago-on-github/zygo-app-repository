@@ -2,7 +2,7 @@ package com.travel_system.backend_app.annotations;
 
 import com.travel_system.backend_app.annotations.validators.ValidTimeZoneValidator;
 
-import javax.validation.Constraint;
+import jakarta.validation.Constraint;
 import java.lang.annotation.*;
 
 @Constraint(validatedBy = ValidTimeZoneValidator.class)

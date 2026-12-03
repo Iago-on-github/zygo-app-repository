@@ -3,11 +3,11 @@ package com.travel_system.backend_app.model.dtos.request;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.travel_system.backend_app.model.enums.InstitutionType;
 
-import javax.validation.Valid;
-import javax.validation.constraints.Email;
-import javax.validation.constraints.Past;
-import javax.validation.constraints.Pattern;
-import javax.validation.constraints.Size;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 public record StudentUpdateDTO(
         @Email(message = "Verifique a inserção do email")

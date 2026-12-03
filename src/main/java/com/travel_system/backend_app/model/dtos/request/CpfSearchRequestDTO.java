@@ -1,7 +1,7 @@
 package com.travel_system.backend_app.model.dtos.request;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 public record CpfSearchRequestDTO(
         @NotBlank

@@ -3,8 +3,8 @@ package com.travel_system.backend_app.model.dtos.request;
 import org.springframework.cglib.core.Local;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import javax.validation.Valid;
-import javax.validation.constraints.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
 public record AdministratorUpdateDTO(

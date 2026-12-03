@@ -167,6 +167,7 @@ public class ResponsibleAdultService {
 
         ResponsibleAdult responsibleAdult = responsibleAdultRequestMapper.toEntity(profileDTO);
 
+        responsibleAdult.setTelephone(normalizeTelephone(profileDTO.responsibleAdultAccept().telephone()));
         responsibleAdult.setUserAccount(userAccount);
         responsibleAdult.assignCustomer(customerId);
         responsibleAdult.setStatus(GeneralStatus.ACTIVE);
@@ -420,6 +421,15 @@ public class ResponsibleAdultService {
     
     private LocalDate today() {
         return customerTimeService.today();
+    }
+
+    // remove caracteres não numéricos e adiciona o prefixo +
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        return "+" + digits;
     }
 
     private static String blankToNull(String value) {

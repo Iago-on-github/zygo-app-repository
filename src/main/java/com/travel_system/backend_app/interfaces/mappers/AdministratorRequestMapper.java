@@ -18,7 +18,7 @@ public interface AdministratorRequestMapper {
     @Mapping(target = "cpf", source = "administratorAccept.cpf")
     @Mapping(target = "address", source = "administratorAccept.addressRequest")
     @Mapping(target = "birthdate", source = "administratorAccept.birthdate")
-    @Mapping(target = "telephone", source = "administratorAccept.telephone")
+    @Mapping(target = "telephone", ignore = true)
     Administrator toEntity(AdministratorProfileDTO profileDTO);
 
     @Mapping(target = "address", source = "addressUpdate")

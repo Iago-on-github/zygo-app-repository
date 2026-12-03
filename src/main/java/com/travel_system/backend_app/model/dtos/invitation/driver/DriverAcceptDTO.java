@@ -6,8 +6,8 @@ import com.travel_system.backend_app.model.dtos.request.AddressRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.CnhRequestDTO;
 import com.travel_system.backend_app.model.enums.TargetUserType;
 
-import javax.validation.Valid;
-import javax.validation.constraints.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
 public record DriverAcceptDTO(

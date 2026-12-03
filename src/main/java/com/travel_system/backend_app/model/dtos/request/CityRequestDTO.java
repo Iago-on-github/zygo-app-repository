@@ -3,7 +3,7 @@ package com.travel_system.backend_app.model.dtos.request;
 import com.travel_system.backend_app.model.enums.CitySize;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 public record CityRequestDTO(
         @NotNull

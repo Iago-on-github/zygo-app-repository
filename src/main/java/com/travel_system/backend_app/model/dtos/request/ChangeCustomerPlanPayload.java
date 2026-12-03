@@ -4,8 +4,8 @@ import com.travel_system.backend_app.interfaces.SensitiveOperationData;
 import com.travel_system.backend_app.model.enums.CustomerPlan;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record ChangeCustomerPlanPayload(
         @NotBlank

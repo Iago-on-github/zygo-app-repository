@@ -124,6 +124,8 @@ public class AdministratorService {
 
         Administrator administrator = administratorRequestMapper.toEntity(profileDTO);
 
+        administrator.setTelephone(normalizeTelephone(profileDTO.administratorAccept().telephone()));
+
         administrator.setUserAccount(userAccount);
         administrator.assignCustomer(customerId);
         administrator.setStatus(GeneralStatus.ACTIVE);
@@ -208,6 +210,15 @@ public class AdministratorService {
         Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         return customer.getPlan().getMaxAdministrators();
+    }
+
+    // remove caracteres não numéricos e adiciona o prefixo +
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        return "+" + digits;
     }
 
     private static String blankToNull(String value) {

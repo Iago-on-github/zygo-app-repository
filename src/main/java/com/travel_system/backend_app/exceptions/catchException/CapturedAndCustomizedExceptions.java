@@ -56,6 +56,16 @@ public class CapturedAndCustomizedExceptions {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(InvalidRecoveryCodeException.class)
+    public final ResponseEntity<StandardError> InvalidRecoveryCodeException(InvalidRecoveryCodeException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(InvalidResetTokenException.class)
+    public final ResponseEntity<StandardError> InvalidResetTokenException(InvalidResetTokenException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(DocumentProcessingException.class)
     public final ResponseEntity<StandardError> DocumentProcessingException(DocumentProcessingException ex, WebRequest webRequest) {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
@@ -507,8 +517,18 @@ public class CapturedAndCustomizedExceptions {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.UNAUTHORIZED);
     }
 
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public final ResponseEntity<StandardError> InvalidRefreshTokenException(InvalidRefreshTokenException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.UNAUTHORIZED);
+    }
+
     @ExceptionHandler(RateLimitExceededException .class)
     public final ResponseEntity<StandardError> RateLimitExceededException  (RateLimitExceededException   ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @ExceptionHandler(RecoveryRateLimitedException .class)
+    public final ResponseEntity<StandardError> RecoveryRateLimitedException  (RecoveryRateLimitedException   ex, WebRequest webRequest) {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.TOO_MANY_REQUESTS);
     }
 

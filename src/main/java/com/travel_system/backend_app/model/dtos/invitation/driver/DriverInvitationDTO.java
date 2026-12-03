@@ -4,9 +4,9 @@ import com.travel_system.backend_app.interfaces.InvitationProfileData;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.model.enums.TargetUserType;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import java.util.Set;
 
 public record DriverInvitationDTO(

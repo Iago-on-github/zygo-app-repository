@@ -3,9 +3,9 @@ package com.travel_system.backend_app.model.dtos.invitation.admin;
 import com.travel_system.backend_app.interfaces.InvitationProfileData;
 import com.travel_system.backend_app.model.enums.TargetUserType;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public record AdministratorInvitationDTO(
         @NotBlank(message = "O seu cargo de responsável é obrigatório")

@@ -29,8 +29,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.*;
@@ -171,6 +171,7 @@ public class StudentService {
 
         Student student = studentRequestMapper.toEntity(studentProfileDTO);
 
+        student.setTelephone(normalizeTelephone(studentProfileDTO.studentAccept().telephone()));
         student.setStatus(GeneralStatus.ACTIVE);
         student.setUserAccount(userAccount);
         student.assignCustomer(customerId);
@@ -362,6 +363,15 @@ public class StudentService {
     // "123.456.789-00" e "12345678900" viram o mesmo valor
     private String normalizeField(String field) {
         return field == null ? null : field.replaceAll("\\D", "");
+    }
+
+    // remove caracteres não numéricos e adiciona o prefixo +
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        return "+" + digits;
     }
 
     private static String blankToNull(String value) {

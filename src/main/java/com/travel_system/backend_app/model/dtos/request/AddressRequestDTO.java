@@ -1,6 +1,6 @@
 package com.travel_system.backend_app.model.dtos.request;
 
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Size;
 
 public record AddressRequestDTO(
         @Size(min = 5, max = 50, message = "O nome da rua deve ter entre 5 e 50 caracteres")

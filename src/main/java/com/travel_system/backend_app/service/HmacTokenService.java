@@ -7,11 +7,14 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Base64;
 
 import static org.locationtech.jts.io.WKBWriter.bytesToHex;
 
 @Service
 public class HmacTokenService {
+
+    private static final SecureRandom secureRandom = new SecureRandom();
 
     // calcula o hashtoken a partir do token puro gerado e da secret key
     public static String calculateTokenHMAC(String secretKey, String pureToken) {
@@ -32,7 +35,7 @@ public class HmacTokenService {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hashBytes = digest.digest(pureToken.getBytes(StandardCharsets.UTF_8));
-            return bytesToHex(hashBytes); // Supondo que você já tenha esse método
+            return bytesToHex(hashBytes);
         } catch (Exception e) {
             throw new RuntimeException("Falha ao calcular hash", e);
         }
@@ -50,6 +53,16 @@ public class HmacTokenService {
 
         // converte para str hex
         return bytesToHex(tokenBytes);
+    }
+
+    // gera código token de redefinição codificado com base 64
+    public static String generateRandomSecurityToken() {
+        int byteLength = 32;
+        byte[] bytes = new byte[byteLength];
+
+        secureRandom.nextBytes(bytes);
+
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     // converte bytes para string hexadecimal

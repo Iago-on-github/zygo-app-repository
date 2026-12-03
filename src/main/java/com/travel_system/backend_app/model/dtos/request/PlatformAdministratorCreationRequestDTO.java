@@ -3,9 +3,9 @@ package com.travel_system.backend_app.model.dtos.request;
 import com.travel_system.backend_app.interfaces.SensitiveOperationData;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record PlatformAdministratorCreationRequestDTO(
         @Email(message = "Verifique a inserção do email")

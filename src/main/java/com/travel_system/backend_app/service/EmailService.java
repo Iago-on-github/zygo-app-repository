@@ -141,7 +141,7 @@ public class EmailService {
     }
 
     // =========================================================
-    // EMAIL VERIFICATION
+    // EMAIL VERIFICATION, RECOVERY PASSWORD
     // =========================================================
 
     public void sendEmailVerification(String email, Instant expiresAt, String pureToken) {
@@ -177,6 +177,78 @@ public class EmailService {
                 "Confirme seu endereço de e-mail",
                 "Vamos confirmar seu e-mail!",
                 "Só falta mais uma etapa para concluir seu cadastro.",
+                body
+        );
+    }
+
+    public void sendRecoveryCode(String destination, String code, long validUntil) {
+        String link = baseUrl + "/recovery-password/";
+
+        String body = """
+                <p>Olá!</p>
+
+                <p>Recebemos o seu pedido para recuperação de senha da sua conta na Zyggo</p>
+
+                <div class="info-box">
+                    <p><strong>E-mail cadastrado:</strong> %s</p>
+                    <p><strong>Código:</strong> %s</p>
+                    <p><strong>Expira em:</strong> %s minutos</p>
+                </div>
+
+                <p>Clique no botão abaixo para voltar ao aplicativo</p>
+
+                %s
+
+                <p class="notice">
+                    Se você não solicitou este código, ignore este e-mail. Sua senha continua a mesma, e ninguém consegue alterá-la sem este código. Nunca compartilhe o código com ninguém.
+                </p>
+                """.formatted(
+                escapeHtml(destination),
+                escapeHtml(code),
+                escapeHtml(String.valueOf(validUntil)),
+                button(link, "Retornar ao Zyggo")
+        );
+
+        sendHtmlEmail(
+                destination,
+                "Código de recuperação de senha",
+                "Código de recuperação de senha",
+                "Seu código para recuperação de senha chegou!",
+                body
+        );
+    }
+
+    public void sendPasswordChangedToUser(String email, Instant passwordChangedAt) {
+        String link = baseUrl + "/login";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que a senha da sua conta na <strong>Zyggo</strong> foi alterada com sucesso após o processo de recuperação de senha.</p>
+
+            <div class="info-box">
+                <p><strong>E-mail da conta:</strong> %s</p>
+                <p><strong>Data e horário da alteração:</strong> %s</p>
+            </div>
+
+            <p>Agora você já pode acessar sua conta utilizando a nova senha.</p>
+
+            %s
+
+            <p class="notice">
+                Se você não reconhece essa alteração, recomendamos que entre em contato com nosso suporte imediatamente. Por segurança, nunca compartilhe sua senha com ninguém.
+            </p>
+            """.formatted(
+                escapeHtml(email),
+                escapeHtml(dateTimeFormats.formatInstantDate(passwordChangedAt)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                email,
+                "Sua senha foi alterada com sucesso",
+                "A senha da sua conta Zyggo foi atualizada.",
+                "Confirmação de alteração de senha",
                 body
         );
     }
@@ -589,8 +661,6 @@ public class EmailService {
                 body
         );
     }
-
-
 
     // =========================================================
     // EMAIL STRUCTURE

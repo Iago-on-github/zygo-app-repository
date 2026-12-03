@@ -1,9 +1,9 @@
 package com.travel_system.backend_app.model.dtos.security;
 
-import javax.validation.constraints.AssertTrue;
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record UserAccountRegisterDTO(
         @NotBlank(message = "O email é obrigatório")

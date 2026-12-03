@@ -9,6 +9,7 @@ public class BusinessRuleException extends RuntimeException {
     private final Map<String, Object> details;
 
     public BusinessRuleException(BusinessErrorCode errorCode, Map<String, Object> details) {
+        super(errorCode.getMessage());
         this.errorCode = errorCode;
         this.details = details;
     }

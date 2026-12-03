@@ -16,7 +16,7 @@ public interface ResponsibleAdultRequestMapper {
     @Mapping(target = "address", source = "responsibleAdultAccept.addressRequest")
     @Mapping(target = "lastName", source = "responsibleAdultAccept.lastName")
     @Mapping(target = "cpf", source = "responsibleAdultAccept.cpf")
-    @Mapping(target = "telephone", source = "responsibleAdultAccept.telephone")
+    @Mapping(target = "telephone", ignore = true)
     @Mapping(target = "birthdate", source = "responsibleAdultAccept.birthdate")
     @Mapping(target = "responsibleAdultType", source = "responsibleAdultInvitation.responsibleAdultType")
     ResponsibleAdult toEntity(ResponsibleAdultProfileDTO profileDTO);

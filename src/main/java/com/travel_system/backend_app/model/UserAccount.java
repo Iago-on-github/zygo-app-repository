@@ -36,6 +36,7 @@ public class UserAccount {
     private LocalDate termsAcceptedAt;
     private Instant lastActivityAt;
     private Instant inactiveAt;
+    private Instant passwordChangedAt;
 
     private Instant inactivityStageAt;
     private Instant anonymizedAt;
@@ -44,7 +45,7 @@ public class UserAccount {
     public UserAccount() {
     }
 
-    public UserAccount(UUID id, String email, String password, UserAccountType userAccountType, boolean emailVerified, InactivityStage inactivityStage, Instant emailVerifiedAt, LocalDate termsAcceptedAt, Instant lastActivityAt, Instant inactiveAt, Instant inactivityStageAt, Instant anonymizedAt, Instant firstJoinedCustomerAt) {
+    public UserAccount(UUID id, String email, String password, UserAccountType userAccountType, boolean emailVerified, InactivityStage inactivityStage, Instant emailVerifiedAt, LocalDate termsAcceptedAt, Instant lastActivityAt, Instant inactiveAt, Instant passwordChangedAt, Instant inactivityStageAt, Instant anonymizedAt, Instant firstJoinedCustomerAt) {
         this.id = id;
         this.email = email;
         this.password = password;
@@ -55,6 +56,7 @@ public class UserAccount {
         this.termsAcceptedAt = termsAcceptedAt;
         this.lastActivityAt = lastActivityAt;
         this.inactiveAt = inactiveAt;
+        this.passwordChangedAt = passwordChangedAt;
         this.inactivityStageAt = inactivityStageAt;
         this.anonymizedAt = anonymizedAt;
         this.firstJoinedCustomerAt = firstJoinedCustomerAt;
@@ -154,6 +156,22 @@ public class UserAccount {
 
     public void setInactiveAt(Instant inactiveAt) {
         this.inactiveAt = inactiveAt;
+    }
+
+    public InactivityStage getInactivityStage() {
+        return inactivityStage;
+    }
+
+    public void setInactivityStage(InactivityStage inactivityStage) {
+        this.inactivityStage = inactivityStage;
+    }
+
+    public Instant getPasswordChanged() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChanged(Instant passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
     }
 
     public InactivityStage getInactivityState() {
