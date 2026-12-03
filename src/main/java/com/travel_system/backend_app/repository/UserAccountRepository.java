@@ -80,4 +80,19 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
     @Query("SELECT CASE WHEN u.anonymizedAt IS NOT NULL THEN TRUE ELSE FALSE END FROM UserAccount u WHERE u.id = :userAccountId")
     boolean existsAnonymizedAtById(@Param("userAccountId") UUID userAccountId);
+
+    /*
+    * varre as entidades elegíveis através de sql nativo para buscar um telephone que corresponda
+    * retorna o id da conta em uma list e o service aplica as regras de negócio para lidar com duplicatas
+    * */
+    @Query(value = """
+        SELECT user_account_id FROM student_table WHERE telephone = :phone AND user_account_id IS NOT NULL 
+                UNION ALL
+        SELECT user_account_id FROM driver_table WHERE telephone = :phone AND user_account_id IS NOT NULL 
+                UNION ALL
+        SELECT user_account_id FROM responsible_adult_table WHERE telephone = :phone AND user_account_id IS NOT NULL 
+                UNION ALL       
+        SELECT user_account_id FROM administrator_table WHERE telephone = :phone AND user_account_id IS NOT NULL        
+                """, nativeQuery = true)
+    List<UUID> findUserProfileByTelephone(@Param("phone") String phone);
 }

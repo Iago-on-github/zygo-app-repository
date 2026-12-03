@@ -84,4 +84,12 @@ public class RedisConfig {
         return script;
     }
 
+    @Bean(name = "checkAndIncrementPasswordRecoveryScript")
+    public DefaultRedisScript<Long> checkAndIncrementPasswordRecoveryScript() {
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setLocation(new ClassPathResource("scripts/password-recovery/check-and-increment-password-recovery.lua"));
+        script.setResultType(Long.class);
+        return script;
+    }
+
 }

@@ -270,15 +270,19 @@ O QUE PRIORIZAR PRIMEIRO
 
 PENDÊNCIAS DA MINHA PARTE PARA COM A API
 
-1. FALTA FAZER ALGUMAS PARTES DO AUTH (como 2fa, pass recovery) ()
+extra:
+normalizar o email e o telephone ao criar um user para evitar chamadas erradas no banco (X)
+
+1. FALTA FAZER ALGUMAS PARTES DO AUTH (pass recovery) (X)
 2. ORGANIZAR MELHOR AS PASTAS E CLASSES ()
-3. TESTES UNITÁRIOS E DE INTEGRAÇÃO ()
-4. DOCUMENTAÇÃO NO SWAGGER ()
-5. ENDPOINT DE CADASTRO DE CONFIGURAÇÕES CUSTOMIZADAS PARA O ADMIN NO CUSTOMER ()
-6. MÉTODOS DE DELETAR CONTA PARA AS ENTIDADES DE DOMÍNIO () - fazer isso com base na parte da inactivity
+3. JOB PARA LIMPAR TOKEN (FCM) INATIVO ()
+4. TESTES UNITÁRIOS E DE INTEGRAÇÃO ()
+5. DOCUMENTAÇÃO NO SWAGGER ()
+6. ENDPOINT DE CADASTRO DE CONFIGURAÇÕES CUSTOMIZADAS PARA O ADMIN NO CUSTOMER ()
+7. MÉTODOS DE DELETAR CONTA PARA AS ENTIDADES DE DOMÍNIO () - fazer isso com base na parte da inactivity
      - anonimação, jaq muitos usuários fazem parte de logs e isso quebraria tudo.
-7. TESTES DAS NOTIFICAÇÕES DO FIREBASE ()
-8. FALTA FAZER A PARTE DE CUSTOMIZATIONS (so tem pronta a entidade) ()
+8. TESTES DAS NOTIFICAÇÕES DO FIREBASE (X)
+9. FALTA FAZER A PARTE DE CUSTOMIZATIONS (so tem pronta a entidade) ()
 
 ------------------------------
 FEATURES QUE EU ESTOU TRABALHANDO NO MOMENTO

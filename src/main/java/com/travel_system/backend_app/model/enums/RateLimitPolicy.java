@@ -8,7 +8,8 @@ public enum RateLimitPolicy {
     REGISTER("register:", 5, Duration.ofHours(1), KeyType.IP),
     VERIFY_EMAIL("verify-email:", 10, Duration.ofMinutes(15), KeyType.IP),
     RESEND_VERIFICATION("resend-verification:", 3, Duration.ofHours(1), KeyType.USER),
-    SEND_INVITATION("send-invitation:", 50, Duration.ofHours(1), KeyType.USER);
+    SEND_INVITATION("send-invitation:", 50, Duration.ofHours(1), KeyType.USER),
+    PASSWORD_RECOVERY("password-recovery:", 50, Duration.ofHours(1), KeyType.IP);
 
     private final String keyPrefix;
     private final int maxAttempts;

@@ -3,17 +3,14 @@ package com.travel_system.backend_app.controller;
 import com.travel_system.backend_app.annotations.RateLimited;
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.config.TokenConfig;
-import com.travel_system.backend_app.model.dtos.security.LoginRequestDTO;
-import com.travel_system.backend_app.model.dtos.security.LoginResponseDTO;
-import com.travel_system.backend_app.model.dtos.security.RefreshTokenResponseDTO;
-import com.travel_system.backend_app.model.dtos.security.UserAccountRegisterDTO;
+import com.travel_system.backend_app.model.dtos.security.*;
 import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RateLimitPolicy;
 import com.travel_system.backend_app.service.AuthService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.UUID;
 
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.isPlatformAdmin;
@@ -71,5 +68,23 @@ public class AuthController {
         var token = authService.refreshToken(refreshToken, customerId);
 
         return ResponseEntity.ok().body(token);
+    }
+
+    @RateLimited(RateLimitPolicy.PASSWORD_RECOVERY)
+    @PostMapping("/forget/recovery")
+    public ResponseEntity<String> passwordRecovery(@Valid @RequestBody PasswordRecoveryRequestDTO dto) {
+        return ResponseEntity.ok().body(authService.passwordRecoveryRequest(dto));
+    }
+
+    @RateLimited(RateLimitPolicy.PASSWORD_RECOVERY)
+    @PostMapping("/forget/verify")
+    public ResponseEntity<PasswordRecoveryResponseDTO> passwordRecoveryVerify(@Valid @RequestBody PasswordRecoveryVerifyDTO dto) {
+        return ResponseEntity.ok().body(authService.passwordRecoveryVerify(dto));
+    }
+
+    @RateLimited(RateLimitPolicy.PASSWORD_RECOVERY)
+    @PostMapping("/forget/reset")
+    public ResponseEntity<AuthTokens> passwordRecoveryReset(@Valid @RequestBody PasswordRecoveryResetDTO dto) {
+        return ResponseEntity.ok().body(authService.passwordRecoveryReset(dto));
     }
 }

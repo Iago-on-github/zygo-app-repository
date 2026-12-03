@@ -2,14 +2,13 @@ package com.travel_system.backend_app.service;
 
 import com.travel_system.backend_app.config.TokenConfig;
 import com.travel_system.backend_app.events.send_emails.EmailVerificationRequestedEvent;
-import com.travel_system.backend_app.exceptions.AccountAnonymizedException;
-import com.travel_system.backend_app.exceptions.DuplicateResourceException;
-import com.travel_system.backend_app.exceptions.EmailAlreadyVerifiedException;
-import com.travel_system.backend_app.exceptions.ErrorWithEmailProcessVerificationException;
+import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.model.EmailVerificationToken;
 import com.travel_system.backend_app.model.Permissions;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.security.*;
+import com.travel_system.backend_app.model.enums.BusinessErrorCode;
+import com.travel_system.backend_app.model.enums.Channel;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.EmailVerificationTokenRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
@@ -31,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
@@ -49,10 +49,11 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final TokenConfig tokenConfig;
     private final UserActivityService userActivityService;
+    private final PasswordRecoveryService passwordRecoveryService;
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, TokenConfig tokenConfig, UserActivityService userActivityService, ApplicationEventPublisher eventPublisher) {
+    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, TokenConfig tokenConfig, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.emailVerificationTokenRepository = emailVerificationTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -61,6 +62,7 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.tokenConfig = tokenConfig;
         this.userActivityService = userActivityService;
+        this.passwordRecoveryService = passwordRecoveryService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -195,13 +197,77 @@ public class AuthService {
         UserAccount userAccount = userAccountRepository.findUserByEmail(email);
 
         if (userAccount == null) {
-            throw new EntityNotFoundException("UserAccount não encontrado");
+            throw new InvalidRefreshTokenException("UserAccount não encontrado");
+        }
+
+        Instant passwordChanged = userAccount.getPasswordChanged();
+        Instant issuedAt = tokenConfig.getIssuedAtAsInstant(refreshToken);
+
+        if (issuedAt == null) {
+            throw new InvalidRefreshTokenException("A sessão expirou ou foi encerrada. Realize login novamente para continuar");
+        }
+
+        // se o token pertencer a uma sessão anterior à troca de senha ele é encerrado
+        if (passwordChanged != null && issuedAt.isBefore(passwordChanged)) {
+            throw new InvalidRefreshTokenException("A sessão expirou ou foi encerrada. Realize login novamente para continuar");
         }
 
         // verifica se a conta não está anonimizada
         isAnonymizedAccount(userAccount);
 
         return tokenConfig.refreshToken(refreshToken, userAccount.getUserAccountType());
+    }
+
+    public String passwordRecoveryRequest(PasswordRecoveryRequestDTO dto) {
+        // normaliza os identificadores
+        String normalizedIdentifier;
+        if (dto.channel() == Channel.EMAIL) {
+            normalizedIdentifier = normalizeEmail(dto.identifier());
+        } else {
+            normalizedIdentifier = normalizeTelephone(dto.identifier());
+        }
+
+        // chama service externo
+        return passwordRecoveryService.issueCode(normalizedIdentifier, dto.channel());
+    }
+
+    // confirma que a pessoa realmente tem acesso ao identificador informado, válida o código
+    // e retorna um token de redefinição que autoriza a ação de trocar a senha
+    public PasswordRecoveryResponseDTO passwordRecoveryVerify(PasswordRecoveryVerifyDTO dto) {
+        // normaliza os identificadores
+        String normalizedIdentifier;
+        if (dto.channel() == Channel.EMAIL) {
+            normalizedIdentifier = normalizeEmail(dto.identifier());
+        } else {
+            normalizedIdentifier = normalizeTelephone(dto.identifier());
+        }
+
+        // chama service externo
+        return passwordRecoveryService.verify(normalizedIdentifier, dto.channel(), dto.code());
+    }
+
+    // realiza a troca efetiva da senha do usuário com token de redefinição
+    // invalida todas as sessões do da conta
+    public AuthTokens passwordRecoveryReset(PasswordRecoveryResetDTO dto) {
+        // valida a senha
+        if (!dto.newPassword().equals(dto.confirmPassword())) {
+            throw new BusinessRuleException(BusinessErrorCode.PASSWORDS_MISMATCH, Map.of());
+        }
+
+        // validação do token: read, confirm e delete
+        UserAccount userAccount = passwordRecoveryService.reset(dto);
+
+        /*
+         * service realiza a validação de quem exatamente está realizando o login e recupera o customerId dela
+         * */
+        UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
+
+        List<String> roles = userAccount.getPermissions().stream()
+                .map(Permissions::getDescription).toList();
+
+        LoginResponseDTO tokens = tokenConfig.createAccessToken(userAccount.getId(), userAccount.getEmail(), roles, customerId, userAccount.getUserAccountType());
+
+        return new AuthTokens(tokens.accessToken(), tokens.refreshToken());
     }
 
     private void sendVerificationEmail(UserAccount userAccount) {
@@ -238,7 +304,12 @@ public class AuthService {
         return email == null ? null : email.trim().toLowerCase();
     }
 
-    public Logger getLog() {
-        return log;
+    // remove caracteres não numéricos e adiciona o prefixo +
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        return "+" + digits;
     }
 }

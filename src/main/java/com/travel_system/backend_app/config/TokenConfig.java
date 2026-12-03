@@ -148,6 +148,12 @@ public class TokenConfig {
         return decodedJWT.getSubject();
     }
 
+    public Instant getIssuedAtAsInstant(String token) {
+        DecodedJWT decodedJWT = decodedToken(token);
+
+        return decodedJWT.getClaim("iat").asInstant();
+    }
+
     public UUID getCustomerIdFromToken(String token) {
         DecodedJWT decodedJWT = decodedToken(token);
 

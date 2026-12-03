@@ -1,6 +1,8 @@
 package com.travel_system.backend_app.config;
 
 import com.travel_system.backend_app.service.AsyncNotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -15,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 @EnableAsync
 @Configuration
 public class ThreadPoolExecutorConfig {
+    private final Logger log = LoggerFactory.getLogger(ThreadPoolExecutorConfig.class);
 
     @Primary
     @Bean(name = "processBusVelocityNotificationType")
@@ -344,6 +347,39 @@ public class ThreadPoolExecutorConfig {
         executor.setKeepAliveSeconds(KEEP_ALIVE_TIME_SECONDS);
 
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
+        executor.initialize();
+
+        return executor;
+    }
+
+    @Bean(name = "recoveryPasswordTaskExecutor")
+    public ThreadPoolTaskExecutor recoveryPasswordExecutor() {
+        int MAXIMUM_QUEUE_CAPACITY = 15;
+        int KEEP_ALIVE_TIME_SECONDS = 30;
+        int CORE_POOL_SIZE = 2;
+        int MAXIMUM_POOL_SIZE = 6;
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+        executor.setThreadNamePrefix("Sender-recovery-password-");
+
+        executor.setCorePoolSize(CORE_POOL_SIZE);
+        executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
+        executor.setQueueCapacity(MAXIMUM_QUEUE_CAPACITY);
+        executor.setKeepAliveSeconds(KEEP_ALIVE_TIME_SECONDS);
+
+        /*
+        * aqui o código e apenas descartado e registrado o log, o user pode pedir outro código novamente
+        * não deve rodar na thread da requisição pois a demora de chamar um provedor externo ou lançar exception
+        * denuciaria que a conta existe
+        * */
+
+        executor.setRejectedExecutionHandler((task, pool) -> {
+            log.warn("[recoveryPasswordTaskExecutor] - fila cheia, descartando o envio do código de recuperação");
+        });
+
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
         executor.initialize();
