@@ -26,10 +26,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.travel_system.backend_app.infrastructure.TenantContext.getCurrentTenant;
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserUUID;
 
 @Service
 public class AdministratorService {
@@ -37,23 +39,19 @@ public class AdministratorService {
     private final AdministratorRepository administratorRepository;
     private final UserAccountRepository userAccountRepository;
     private final CustomerRepository customerRepository;
-    private final SetupAuthenticationService setupAuthenticationService;
-    private final ImageStorageService imageStorageService;
 
-    private final PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository;
+    private final AccountDeletionService accountDeletionService;
 
     private final AdministratorRequestMapper administratorRequestMapper;
     private final AdministratorResponseMapper administratorResponseMapper;
 
     private final PasswordEncoder passwordEncoder;
 
-    public AdministratorService(AdministratorRepository administratorRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, SetupAuthenticationService setupAuthenticationService, S3StorageService s3StorageService, ImageStorageService imageStorageService, PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository, AdministratorRequestMapper administratorRequestMapper, AdministratorResponseMapper administratorResponseMapper, PasswordEncoder passwordEncoder) {
+    public AdministratorService(AdministratorRepository administratorRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, AccountDeletionService accountDeletionService, AdministratorRequestMapper administratorRequestMapper, AdministratorResponseMapper administratorResponseMapper, PasswordEncoder passwordEncoder) {
         this.administratorRepository = administratorRepository;
         this.userAccountRepository = userAccountRepository;
         this.customerRepository = customerRepository;
-        this.setupAuthenticationService = setupAuthenticationService;
-        this.imageStorageService = imageStorageService;
-        this.pushNotificationDeviceTokenRepository = pushNotificationDeviceTokenRepository;
+        this.accountDeletionService = accountDeletionService;
         this.administratorRequestMapper = administratorRequestMapper;
         this.administratorResponseMapper = administratorResponseMapper;
         this.passwordEncoder = passwordEncoder;

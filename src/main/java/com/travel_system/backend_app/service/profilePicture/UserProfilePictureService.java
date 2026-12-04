@@ -37,8 +37,8 @@ public class UserProfilePictureService {
     }
 
     @Transactional
-    public void updateMyProfilePicture(MultipartFile file) throws IOException {
-        UserAccount userAccount = getAuthenticatedUserAccount();
+    public void updateMyProfilePicture(UUID userAccountId, MultipartFile file) throws IOException {
+        UserAccount userAccount = getAuthenticatedUserAccount(userAccountId);
 
         String pictureKey = imageStorageService.storeProfilePicture(file, generateProfilePictureKey(userAccount));
 
@@ -46,8 +46,8 @@ public class UserProfilePictureService {
     }
 
     @Transactional
-    public void deleteMyProfilePicture() {
-        UserAccount userAccount = getAuthenticatedUserAccount();
+    public void deleteMyProfilePicture(UUID userAccountId) {
+        UserAccount userAccount = getAuthenticatedUserAccount(userAccountId);
 
         findHandler(userAccount.getUserAccountType()).deletePicture(userAccount);
     }
@@ -81,12 +81,9 @@ public class UserProfilePictureService {
         return "customers/" + customerId + "/users/" + userId + "/profile.jpeg";
     }
 
-    private UserAccount getAuthenticatedUserAccount() {
-        UserAccount userAccount = userAccountRepository.findUserByEmail(getAuthenticatedUserEmail());
-        if (userAccount == null) {
-            throw new EntityNotFoundException("UserAccount não encontrado");
-        }
-        return userAccount;
+    private UserAccount getAuthenticatedUserAccount(UUID userAccountId) {
+        return userAccountRepository.findById(userAccountId)
+                .orElseThrow(() -> new EntityNotFoundException("UserAccount não encontrado"));
     }
 
     private ProfilePictureStrategy findHandler(UserAccountType type) {

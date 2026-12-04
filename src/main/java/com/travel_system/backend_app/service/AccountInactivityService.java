@@ -7,14 +7,13 @@ import com.travel_system.backend_app.events.inactivation.AccountAnonymizationWar
 import com.travel_system.backend_app.events.inactivation.AccountInactivatedEvent;
 import com.travel_system.backend_app.events.inactivation.push_email.AccountInactivationWarningEvent;
 import com.travel_system.backend_app.events.inactivation.push_email.UnassignedAccountRemovalWarningEvent;
+import com.travel_system.backend_app.model.ResponsibleAdult;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.request.OwnerBuilt;
-import com.travel_system.backend_app.model.enums.InactivityStage;
-import com.travel_system.backend_app.model.enums.OwnerType;
-import com.travel_system.backend_app.model.enums.TransportRegistrationStatus;
-import com.travel_system.backend_app.model.enums.UserAccountType;
+import com.travel_system.backend_app.model.enums.*;
 import com.travel_system.backend_app.policy.InactivityAccountPolicy;
 import com.travel_system.backend_app.projections.UserAccountInactivityView;
+import com.travel_system.backend_app.repository.ResponsibleAdultRepository;
 import com.travel_system.backend_app.repository.TransportRegistrationRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +38,7 @@ import static com.travel_system.backend_app.config.constants.GlobalAppConstants.
 public class AccountInactivityService {
 
     private final UserAccountRepository userAccountRepository;
+    private final ResponsibleAdultRepository responsibleAdultRepository;
     private final TransportRegistrationRepository transportRegistrationRepository;
 
     private final InactivityAccountPolicy inactivityAccountPolicy;
@@ -47,8 +47,9 @@ public class AccountInactivityService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AccountInactivityService(UserAccountRepository userAccountRepository, TransportRegistrationRepository transportRegistrationRepository, InactivityAccountPolicy inactivityAccountPolicy, AccountAnonymizationService accountAnonymizationService, ApplicationEventPublisher eventPublisher) {
+    public AccountInactivityService(UserAccountRepository userAccountRepository, ResponsibleAdultRepository responsibleAdultRepository, TransportRegistrationRepository transportRegistrationRepository, InactivityAccountPolicy inactivityAccountPolicy, AccountAnonymizationService accountAnonymizationService, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
+        this.responsibleAdultRepository = responsibleAdultRepository;
         this.transportRegistrationRepository = transportRegistrationRepository;
         this.inactivityAccountPolicy = inactivityAccountPolicy;
         this.accountAnonymizationService = accountAnonymizationService;
@@ -172,10 +173,26 @@ public class AccountInactivityService {
             return;
         }
 
+        // caso seja um responsável com alunos retorna sem anonimizar e zera o estágio
+        // para prevenir que haja inativação entre o tempo da consulta no job e a anonimação de fato se um estudante for vinculado no exato momento
+        if (account.getUserAccountType() == UserAccountType.RESPONSIBLE_ADULT) {
+            boolean hasStudents = responsibleAdultRepository.findByUserAccountId(account.getUserAccountId())
+                    .map(responsible -> !responsible.getStudents().isEmpty())
+                    .orElse(false);
+
+            if (hasStudents) {
+                userAccount.setInactivityState(null);
+                userAccount.setInactivityStageAt(null);
+                userAccount.setInactiveAt(null);
+
+                return;
+            }
+        }
+
 //        userAccount.setInactivityState(InactivityStage.ANONYMIZATION_WARNED);
         userAccount.setInactivityStageAt(now);
 
-        accountAnonymizationService.anonymizeAccount(userAccount);
+        accountAnonymizationService.anonymizeAccount(userAccount, AuditReason.INACTIVITY);
     }
 
     // aviso de remoção da conta 03 dias antes de começar de fato o processo
@@ -223,7 +240,7 @@ public class AccountInactivityService {
             return;
         }
 
-        accountAnonymizationService.anonymizeAccount(userAccount);
+        accountAnonymizationService.anonymizeAccount(userAccount, AuditReason.INACTIVITY);
     }
 
     private OwnerBuilt ownerBuilt(UUID ownerId, UserAccountType userAccountType) {

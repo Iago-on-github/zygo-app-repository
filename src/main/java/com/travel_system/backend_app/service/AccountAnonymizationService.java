@@ -3,6 +3,7 @@ package com.travel_system.backend_app.service;
 import com.travel_system.backend_app.auditing.UserAccountAuditing;
 import com.travel_system.backend_app.events.ClearRestrictionCacheEvent;
 import com.travel_system.backend_app.events.ProfilePictureRemovedEvent;
+import com.travel_system.backend_app.events.ResponsibleLinkChangedEvent;
 import com.travel_system.backend_app.events.StatusCacheInvalidationEvent;
 import com.travel_system.backend_app.events.inactivation.AccountAnonymizedEvent;
 import com.travel_system.backend_app.events.inactivation.UnassignedAccountRemovedEvent;
@@ -32,6 +33,7 @@ import java.util.*;
 public class AccountAnonymizationService {
 
     private final UserAccountRepository userAccountRepository;
+    private final AdministratorRepository administratorRepository;
     private final StudentRepository studentRepository;
     private final DriverRepository driverRepository;
     private final CnhRepository cnhRepository;
@@ -50,8 +52,9 @@ public class AccountAnonymizationService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AccountAnonymizationService(UserAccountRepository userAccountRepository, StudentRepository studentRepository, DriverRepository driverRepository, CnhRepository cnhRepository, ResponsibleAdultRepository responsibleAdultRepository, PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository, StudentRouteStopAssignmentRepository studentRouteStopAssignmentRepository, RestrictionSubjectResolver restrictionSubjectResolver, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, UserProfilePictureService userProfilePictureService, PasswordEncoder passwordEncoder, UserAccountAuditing auditing, CustomerTimeService customerTimeService, UserProfilePictureService userProfilePictureService1, ApplicationEventPublisher eventPublisher) {
+    public AccountAnonymizationService(UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, StudentRepository studentRepository, DriverRepository driverRepository, CnhRepository cnhRepository, ResponsibleAdultRepository responsibleAdultRepository, PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository, StudentRouteStopAssignmentRepository studentRouteStopAssignmentRepository, RestrictionSubjectResolver restrictionSubjectResolver, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, UserProfilePictureService userProfilePictureService, PasswordEncoder passwordEncoder, UserAccountAuditing auditing, CustomerTimeService customerTimeService, UserProfilePictureService userProfilePictureService1, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
+        this.administratorRepository = administratorRepository;
         this.studentRepository = studentRepository;
         this.driverRepository = driverRepository;
         this.cnhRepository = cnhRepository;
@@ -68,7 +71,7 @@ public class AccountAnonymizationService {
     }
 
     @Transactional
-    public void anonymizeAccount(UserAccount account) {
+    public void anonymizeAccount(UserAccount account, AuditReason reason) {
         Instant now = customerTimeService.instant();
 
         // remove a conta direto para evita que o evento de anonymation seja duplicado
@@ -94,7 +97,7 @@ public class AccountAnonymizationService {
         eventPublisher.publishEvent(new AccountAnonymizedEvent(account.getId(), now));
 
         // audit para anonimação
-        auditing.registerAccountRemovalAudit(account.getId(), AuditAction.ANONYMIZED, AuditReason.INACTIVITY, now);
+        auditing.registerAccountRemovalAudit(account.getId(), AuditAction.ANONYMIZED, reason, now);
 
         // evento para apagar foto de perfil
         eventPublisher.publishEvent(new ProfilePictureRemovedEvent(profilePictureKey));
@@ -111,6 +114,7 @@ public class AccountAnonymizationService {
             case STUDENT -> clearStudentData(account.getId());
             case DRIVER -> clearDriverData(account.getId());
             case RESPONSIBLE_ADULT -> clearResponsibleData(account.getId());
+            case ADMINISTRATOR -> clearAdministratorData(account.getId());
             case UNASSIGNED -> clearUnassignedAccounts(account);
         }
     }
@@ -191,10 +195,37 @@ public class AccountAnonymizationService {
 
         responsibleAdult.setStatus(GeneralStatus.INACTIVE);
 
-        // alunos (o responsável só entra no processo caso não existam estudantes vinculados
-        // sejam menores ou maiores, então não precisa operar aqui
+        // alunos (o responsável só entra no processo caso não existam estudantes vinculados (sejam menores ou maiores, então não precisa operar aqui)
+        // OU se foi o próprio responsável que realizou a solicitação para anonymação da sua conta
+
+        LocalDate today = customerTimeService.today(responsibleAdult.getCustomerId());
+
+        for (Student student : responsibleAdult.getStudents()) {
+            student.setResponsibleAdult(null);
+            student.setWithoutResponsibleSince(today);
+
+            // a regra do menor depende do vínculo, então invalida o cache do estudante
+            eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
+        }
+
+        responsibleAdult.getStudents().clear();
 
         responsibleAdultRepository.save(responsibleAdult);
+    }
+
+    private void clearAdministratorData(UUID userAccountId) {
+        Administrator administrator = administratorRepository.findByUserAccountId(userAccountId).orElse(null);
+
+        if (administrator == null) {
+            return;
+        }
+
+        // limpa os dados pessoais
+        clearPersonalDataByType(administrator, Administrator.class);
+
+        administrator.setStatus(GeneralStatus.INACTIVE);
+
+        administratorRepository.save(administrator);
     }
 
     private void clearUnassignedAccounts(UserAccount account) {

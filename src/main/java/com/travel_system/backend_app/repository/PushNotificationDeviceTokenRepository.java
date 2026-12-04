@@ -11,10 +11,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.time.Instant;
+import java.util.*;
 
 @Repository
 public interface PushNotificationDeviceTokenRepository extends JpaRepository<PushNotificationDeviceToken, UUID> {
@@ -26,8 +24,8 @@ public interface PushNotificationDeviceTokenRepository extends JpaRepository<Pus
     * */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Modifying // Indica que é uma operação de escrita (UPDATE/DELETE)
-    @Query("UPDATE PushNotificationDeviceToken dt SET dt.active = false WHERE dt.token IN :tokens")
-    void deactivateTokensByValue(@Param("tokens") List<String> tokens);
+    @Query("UPDATE PushNotificationDeviceToken t SET t.active = false, t.deactivatedAt = :now WHERE t.token IN :tokens")
+    int deactivateTokensByValue(@Param("tokens") Collection<String> tokens, @Param("now") Instant now);
 
     @Query("""
         SELECT DISTINCT dt.token
@@ -215,6 +213,16 @@ public interface PushNotificationDeviceTokenRepository extends JpaRepository<Pus
 
     @Query("SELECT DISTINCT dt.token FROM PushNotificationDeviceToken dt WHERE dt.active = TRUE AND EXISTS (SELECT 1 FROM Administrator adm WHERE adm.customerId = :customerId AND adm.status = ACTIVE)")
     Set<String> findActiveTokensByCustomerIdAdministrators(UUID customerId);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM PushNotificationDeviceToken t WHERE t.active = false AND t.deactivatedAt < :threshold")
+    int deleteDeactivatedBefore(@Param("threshold") Instant threshold);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM PushNotificationDeviceToken t WHERE t.active = true AND t.lastRegisteredAt < :threshold")
+    int deleteStaleBefore(@Param("threshold") Instant threshold);
 }
 
 

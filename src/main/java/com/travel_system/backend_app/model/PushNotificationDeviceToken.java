@@ -4,6 +4,7 @@ import com.travel_system.backend_app.model.enums.Platform;
 import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 import java.time.Instant;
@@ -11,7 +12,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "push_notification_device_tokens")
-@EntityListeners(EnableJpaAuditing.class)
+@EntityListeners(AuditingEntityListener.class)
 public class PushNotificationDeviceToken {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -25,6 +26,10 @@ public class PushNotificationDeviceToken {
     private Platform platform;
     @Column(nullable = false)
     private boolean active = true;
+
+    private Instant deactivatedAt;
+    private Instant lastRegisteredAt;
+
     @CreatedDate
     @Column(updatable = false)
     private Instant createdAt;
@@ -34,12 +39,14 @@ public class PushNotificationDeviceToken {
     public PushNotificationDeviceToken() {
     }
 
-    public PushNotificationDeviceToken(UUID id, UserAccount userAccount, String token, Platform platform, boolean active, Instant createdAt, Instant updatedAt) {
+    public PushNotificationDeviceToken(UUID id, UserAccount userAccount, String token, Platform platform, boolean active, Instant deactivatedAt, Instant lastRegisteredAt, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.userAccount = userAccount;
         this.token = token;
         this.platform = platform;
         this.active = active;
+        this.deactivatedAt = deactivatedAt;
+        this.lastRegisteredAt = lastRegisteredAt;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -82,6 +89,22 @@ public class PushNotificationDeviceToken {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public Instant getDeactivatedAt() {
+        return deactivatedAt;
+    }
+
+    public void setDeactivatedAt(Instant deactivatedAt) {
+        this.deactivatedAt = deactivatedAt;
+    }
+
+    public Instant getLastRegisteredAt() {
+        return lastRegisteredAt;
+    }
+
+    public void setLastRegisteredAt(Instant lastRegisteredAt) {
+        this.lastRegisteredAt = lastRegisteredAt;
     }
 
     public Instant getCreatedAt() {

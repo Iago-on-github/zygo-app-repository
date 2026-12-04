@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
@@ -32,18 +34,23 @@ public class FirebaseNotificationSender {
 
     private static final int FCM_MULTICAST_LIMIT = 500;
 
+    private final Clock clock;
+
     private static final Logger logger = LoggerFactory.getLogger(FirebaseNotificationSender.class);
 
-    public FirebaseNotificationSender(PushNotificationDeviceTokenRepository deviceTokenRepository, UserAccountRepository userAccountRepository, NotificationRecipientResolver recipientResolver, FirebaseMessaging firebaseMessaging) {
+    public FirebaseNotificationSender(PushNotificationDeviceTokenRepository deviceTokenRepository, UserAccountRepository userAccountRepository, NotificationRecipientResolver recipientResolver, FirebaseMessaging firebaseMessaging, Clock clock) {
         this.deviceTokenRepository = deviceTokenRepository;
         this.userAccountRepository = userAccountRepository;
         this.recipientResolver = recipientResolver;
         this.firebaseMessaging = firebaseMessaging;
+        this.clock = clock;
     }
 
     // registra/atualiza os tokens do usuário
     public void manageUserToken(WebFirebaseTokenRequestDTO dto) {
         if (dto.token() == null || dto.token().isBlank() || dto.platform() == null) throw new DomainValidationException("Parâmetros inválidos");
+
+        Instant now = clock.instant();
 
         String authenticatedUserEmail = getAuthenticatedUserEmail();
 
@@ -64,6 +71,7 @@ public class FirebaseNotificationSender {
             // caso esteja inativo seta para ativo
             if (!deviceToken.isActive()) {
                 deviceToken.setActive(true);
+                deviceToken.setDeactivatedAt(null);
             }
 
             deviceToken.setUserAccount(user);
@@ -71,9 +79,10 @@ public class FirebaseNotificationSender {
             deviceToken = new PushNotificationDeviceToken();
 
             deviceToken.setUserAccount(user);
-            deviceToken.setToken(formattedToken.trim());
+            deviceToken.setToken(formattedToken);
         }
 
+        deviceToken.setLastRegisteredAt(now);
         deviceToken.setPlatform(dto.platform());
         deviceTokenRepository.save(deviceToken);
     }
@@ -115,7 +124,7 @@ public class FirebaseNotificationSender {
 
         if (!invalidTokens.isEmpty()) {
             logger.warn("Desativando {} tokens inválidos", invalidTokens.size());
-            deviceTokenRepository.deactivateTokensByValue(invalidTokens);
+            deviceTokenRepository.deactivateTokensByValue(invalidTokens, clock.instant());
         }
     }
 

@@ -72,7 +72,7 @@ public class StudentController {
     }
 
     @RequireAccess(AccessCategory.ADMINISTRATOR)
-    @GetMapping
+    @GetMapping("/status")
     public ResponseEntity<Page<StudentResponseDTO>> getStudentsByStatus(@RequestParam(required = false) GeneralStatus status, @PageableDefault(size = 15) @SortDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok().body(studentService.getStudentsByStatus(status, pageable));
     }

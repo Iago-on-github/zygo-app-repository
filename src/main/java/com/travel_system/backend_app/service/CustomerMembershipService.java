@@ -35,9 +35,7 @@ public class CustomerMembershipService {
     }
 
     @Transactional
-    public AuthTokens leaveCustomer() {
-        String authenticatedUserEmail = getAuthenticatedUserEmail();
-
+    public AuthTokens leaveCustomer(String authenticatedUserEmail) {
         UserAccount userAccount = userAccountRepository.findByEmailForUpdate(authenticatedUserEmail)
                 .orElseThrow(() -> new AccessDeniedException("Usuário não autenticado"));
 
