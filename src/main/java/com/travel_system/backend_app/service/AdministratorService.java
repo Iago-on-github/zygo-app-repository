@@ -10,6 +10,7 @@ import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.invitation.admin.AdministratorProfileDTO;
 import com.travel_system.backend_app.model.dtos.request.AdministratorUpdateDTO;
 import com.travel_system.backend_app.model.dtos.response.AdministratorResponseDTO;
+import com.travel_system.backend_app.model.enums.CustomerPlan;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
 import com.travel_system.backend_app.repository.AdministratorRepository;
@@ -117,7 +118,7 @@ public class AdministratorService {
 
         // plano básico: até 02 administradores no sistema
         if (countAdministrators >= administratorRegisterLimit(customerId)) {
-            throw new EntityLimitExceededException("O limite de cadastro para Administradores no seu plano é de " + administratorRegisterLimit(customerId) + ". Para mais cadastros faça um upgrade ou personalize seu plano.");
+            throw new EntityLimitExceededException("Limite de cadastro de Administradores no seu plano atingido. Para mais cadastros faça um upgrade ou personalize seu plano.");
         }
 
         Administrator administrator = administratorRequestMapper.toEntity(profileDTO);
@@ -143,7 +144,8 @@ public class AdministratorService {
         }
 
         // validações de duplicação de recursos no sistema
-        if (admRequestDTO.email() != null && !admRequestDTO.email().isBlank()) {
+        boolean isValidEmail = admRequestDTO.email() != null && !admRequestDTO.email().isBlank();
+        if (isValidEmail) {
             if (!admRequestDTO.email().equals(loggedAdm.getUserAccount().getEmail())) {
                 if (userAccountRepository.existsByEmail(admRequestDTO.email())) {
                     throw new DuplicateResourceException("Email já registrado no sistema");
@@ -151,11 +153,14 @@ public class AdministratorService {
             }
         }
 
-        if (admRequestDTO.telephone() != null && !admRequestDTO.telephone().isBlank()) {
-            if (!admRequestDTO.telephone().equals(loggedAdm.getTelephone())) {
-                if (administratorRepository.existsByTelephoneIgnoringTenant(admRequestDTO.telephone())) {
+        String normalizeTelephone = normalizeTelephone(admRequestDTO.telephone());
+        if (normalizeTelephone != null && !normalizeTelephone.isBlank()) {
+            if (!normalizeTelephone.equals(loggedAdm.getTelephone())) {
+                if (administratorRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
                     throw new DuplicateResourceException("Telefone já registrado no sistema");
                 }
+
+                loggedAdm.setTelephone(normalizeTelephone);
             }
         }
 
@@ -164,7 +169,7 @@ public class AdministratorService {
 
         UserAccount userAccount = loggedAdm.getUserAccount();
 
-        if (admRequestDTO.email() != null) {
+        if (isValidEmail) {
             userAccount.setEmail(admRequestDTO.email());
         }
 
@@ -182,7 +187,9 @@ public class AdministratorService {
         String authenticatedUserEmail = getAuthenticatedUserEmail();
 
         Administrator expectedAdministrator = administratorRepository.findByEmail(authenticatedUserEmail)
-                .orElseThrow(() -> new EntityNotFoundException("Administrador não encontrado para o email: " + authenticatedUserEmail));
+                    .orElseThrow(() -> new EntityNotFoundException("Administrador não encontrado para o email: " + authenticatedUserEmail));
+
+        if (expectedAdministrator.getStatus() == newStatus) throw new DuplicateResourceException("Administrador já está com status, " + newStatus);
 
         // bloqueia APENAS se estiver tentando DESATIVAR e for o último ativo
         if (newStatus == GeneralStatus.INACTIVE) {
@@ -192,8 +199,6 @@ public class AdministratorService {
                 throw new IllegalStateException("Não é possível desativar o último administrador ativo do sistema.");
             }
         }
-
-        if (expectedAdministrator.getStatus() == newStatus) throw new DuplicateResourceException("Administrador já está com status, " + newStatus);
 
         expectedAdministrator.setStatus(newStatus);
 
@@ -210,13 +215,18 @@ public class AdministratorService {
         return customer.getPlan().getMaxAdministrators();
     }
 
-    // remove caracteres não numéricos e adiciona o prefixo +
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
     private String normalizeTelephone(String telephone) {
         if (telephone == null || telephone.isBlank()) return null;
 
         String digits = telephone.replaceAll("\\D", "");
 
-        return "+" + digits;
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 
     private static String blankToNull(String value) {

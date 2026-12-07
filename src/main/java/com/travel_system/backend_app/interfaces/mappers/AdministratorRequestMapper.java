@@ -22,6 +22,7 @@ public interface AdministratorRequestMapper {
     Administrator toEntity(AdministratorProfileDTO profileDTO);
 
     @Mapping(target = "address", source = "addressUpdate")
+    @Mapping(target = "telephone", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void administratorUpdateFromDTO(AdministratorUpdateDTO admUpdateDTO, @MappingTarget Administrator admEntity);
 
