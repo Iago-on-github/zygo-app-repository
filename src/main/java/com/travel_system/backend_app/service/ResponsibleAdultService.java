@@ -354,6 +354,7 @@ public class ResponsibleAdultService {
             long currentStudents = studentRepository.countByResponsibleAdultId(newResponsibleAdult.getId());
 
             // verifica quantidade máxima de alunos
+
             if (currentStudents >= MAX_STUDENTS_PER_RESPONSIBLE_ADULT) {
                 throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima permitida de estudantes");
             }

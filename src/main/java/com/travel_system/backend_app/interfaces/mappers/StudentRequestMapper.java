@@ -12,12 +12,13 @@ public interface StudentRequestMapper {
 
     @Mapping(target = "userAccount.email", source = "email")
     @Mapping(target = "address", source = "addressUpdate")
+    @Mapping(target = "telephone", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void studentUpdateFromDTO(StudentUpdateDTO dto, @MappingTarget Student student);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "name", source = "studentAccept.name")
-    @Mapping(target = "cpf", source = "studentAccept.cpf")
+    @Mapping(target = "cpf", ignore = true)
     @Mapping(target = "address", source = "studentAccept.addressRequest")
     @Mapping(target = "lastName", source = "studentAccept.lastName")
     @Mapping(target = "telephone", ignore = true)

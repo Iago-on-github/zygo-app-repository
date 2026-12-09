@@ -10,14 +10,16 @@ public enum BusinessErrorCode {
 
     DRIVER_HAS_SCHEDULED_TRAVEL(HttpStatus.CONFLICT, "Você possui uma viagem agendada."),
     OLD_PASSWORD_ACCOUNT_HAS_NEW_PASSWORD(HttpStatus.BAD_REQUEST, "A nova senha não pode ser igual a senha antiga."),
-    PASSWORDS_MISMATCH(HttpStatus.BAD_REQUEST, "As senhas não são iguais.");
+    PASSWORDS_MISMATCH(HttpStatus.BAD_REQUEST, "As senhas não são iguais."),
+    STUDENT_WITHOUT_RESPONSIBLE(HttpStatus.BAD_REQUEST, "Você não possui nenhum responsável vinculado"),
+    ENTITY_HAS_NO_BIRTHDATE(HttpStatus.BAD_REQUEST, "Você não possui data de nascimento definida, não é possível prosseguir");
 
     private final HttpStatus httpStatus;
     private final String message;
 
-    BusinessErrorCode(HttpStatus httpStatus, String details) {
+    BusinessErrorCode(HttpStatus httpStatus, String message) {
         this.httpStatus = httpStatus;
-        this.message = details;
+        this.message = message;
     }
 
     public HttpStatus getHttpStatus() {

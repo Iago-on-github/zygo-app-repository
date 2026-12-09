@@ -14,6 +14,7 @@ import com.travel_system.backend_app.model.dtos.request.ResponsibleAdultLinkRequ
 import com.travel_system.backend_app.model.dtos.request.StudentInstitutionRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.StudentUpdateDTO;
 import com.travel_system.backend_app.model.dtos.response.InstitutionResponseDTO;
+import com.travel_system.backend_app.model.enums.BusinessErrorCode;
 import com.travel_system.backend_app.model.enums.InstitutionType;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.repository.*;
@@ -80,7 +81,7 @@ public class StudentService {
     public Page<StudentResponseDTO> getAllStudents(String email, String name, String lastName, String neighborhood, String institutionName, InstitutionType institutionType, Shift shift, Pageable pageable) {
         UUID customerId = getCurrentTenant();
         if (customerId == null) {
-            throw new AccessDeniedException("Usuário sem Customer vinculado");
+            throw new IllegalStateException("Usuário sem Customer vinculado");
         }
 
         String normalizedEmail = blankToNull(email);
@@ -107,7 +108,14 @@ public class StudentService {
     public Page<StudentResponseDTO> getAllStudentsByInstitution(UUID institutionId, Set<UUID> courseIds, Pageable pageable) {
         UUID customerId = getCurrentTenant();
         if (customerId == null) {
-            throw new IllegalArgumentException("Usuário sem customer ID");
+            throw new IllegalStateException("Usuário sem customer ID");
+        }
+
+        // obrigatório informar ou a instituição ou ao menos um curso
+        if (institutionId == null) {
+            if (courseIds == null || courseIds.isEmpty()) {
+                throw new EmptyMandatoryFieldsFoundException("É necessário informar a instituição ou ao menos um curso.");
+            }
         }
 
         boolean filterByCourses = courseIds != null && !courseIds.isEmpty();
@@ -125,7 +133,7 @@ public class StudentService {
 
     @Transactional(readOnly = true)
     public StudentResponseDTO getStudentByCpf(String cpf) {
-        return studentResponseMapper.toDTO(studentRepository.findByCpf(normalizeField(cpf))
+        return studentResponseMapper.toDTO(studentRepository.findByCpf(normalizeCpfField(cpf))
                 .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrado")));
     }
 
@@ -143,7 +151,7 @@ public class StudentService {
         String authenticatedUserEmail = getAuthenticatedUserEmail();
 
         Student student = studentRepository.findByEmail(authenticatedUserEmail)
-                .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrato: " + authenticatedUserEmail));
+                .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrado: " + authenticatedUserEmail));
 
         return studentResponseMapper.toDTO(student);
     }
@@ -152,26 +160,29 @@ public class StudentService {
         StudentAcceptDTO accept = studentProfileDTO.studentAccept();
 
         // unicidade global (queries nativas)
-        if (studentRepository.existsByTelephoneIgnoringTenant(accept.telephone())) {
-            throw new DuplicateResourceException("Já existe um estudante com esse telefone");
+        if (studentRepository.existsByTelephoneIgnoringTenant(normalizeTelephone(accept.telephone()))) {
+            throw new DuplicateResourceException("O número de telefone informado já está vinculado a outra conta.");
         }
-        if (accept.cpf() != null && studentRepository.existsByCpfIgnoringTenant(accept.cpf())) {
-            throw new DuplicateResourceException("Já existe um estudante com esse CPF");
+
+        if (studentRepository.existsByCpfIgnoringTenant(normalizeCpfField(accept.cpf()))) {
+            throw new DuplicateResourceException("O número de CPF informado já está vinculado a outra conta.");
         }
+
         if (studentRepository.existsByUserAccountIdIgnoringTenant(userAccount.getId())) {
-            throw new DuplicateResourceException("Esta conta já possui um perfil de estudante");
+            throw new DuplicateResourceException("Esta conta já está vinculada a um perfil de estudante.");
         }
 
         // limite do plano
         long countStudents = countStudentsInThisCustomer(customerId);
 
         if (countStudents >= studentRegisterLimit(customerId)) {
-            throw new EntityLimitExceededException("O limite de cadastro para Estudantes no seu plano é de " + studentRegisterLimit(customerId) + ". Para mais cadastros faça um upgrade ou personalize seu plano.");
+            throw new EntityLimitExceededException("O limite de cadastro para Estudantes no seu plano foi atingido. Para mais cadastros faça um upgrade ou personalize seu plano.");
         }
 
         Student student = studentRequestMapper.toEntity(studentProfileDTO);
 
         student.setTelephone(normalizeTelephone(studentProfileDTO.studentAccept().telephone()));
+        student.setCpf(normalizeCpfField(studentProfileDTO.studentAccept().cpf()));
         student.setStatus(GeneralStatus.ACTIVE);
         student.setUserAccount(userAccount);
         student.assignCustomer(customerId);
@@ -183,8 +194,27 @@ public class StudentService {
             enrollmentCourses(student, customerId, studentInstitutionRequestDTO);
         }
 
-        // por padrão, os estudantes são criados sem um responsável, por mais que eles sejam menores de idade
-        student.setWithoutResponsibleSince(null);
+        /*
+        * por padrão, os estudantes são criados sem um responsável, por mais que eles sejam menores de idade
+        *
+        * no entanto, caso o customer exiga um responsável para o menor o setWithoutResponsibleSince é marcado desde já
+        * para o estudante menor de idade
+        * */
+
+        LocalDate today = today();
+
+        int studentAge = Period.between(student.getBirthdate(), today).getYears();
+
+        if (studentAge < 18) {
+            boolean isRequireResponsibleForMinor = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
+
+            if (isRequireResponsibleForMinor) {
+                student.setWithoutResponsibleSince(today);
+            }
+
+        } else {
+            student.setWithoutResponsibleSince(null);
+        }
 
         return studentRepository.save(student);
     }
@@ -229,19 +259,23 @@ public class StudentService {
             throw new UnderageResponsibleAdultException("O responsável deve ser maior de idade");
         }
 
+        // obriga existir data de nascimento para que, caso a regra de requerimento de responsável p/ estudnates menores esteja ativada
+        // um estudante menor tenha que realizar o vínculo
         if (student.getBirthdate() == null) {
             throw new IllegalStateException("O estudante não possui data de nascimento cadastrada");
         }
 
         long currentStudents = studentRepository.countByResponsibleAdultId(responsibleAdult.getId());
 
-        if (currentStudents >= MAX_STUDENTS_PER_RESPONSIBLE_ADULT) {
-            throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima permitida de estudantes");
+        if (currentStudents >= studentLinkToResponsibleLimit(student.getCustomerId())) {
+            throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima de estudantes");
         }
 
         student.setResponsibleAdult(responsibleAdult);
         student.setStudentRelationshipType(dto.studentRelationshipType());
         student.setWithoutResponsibleSince(null);
+
+        studentRepository.save(student);
 
         // publica evento para limpeza de cache remanescente do serviço de restrições
         eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
@@ -262,20 +296,23 @@ public class StudentService {
         UserAccount userAccount = studentEntity.getUserAccount();
 
         // verifica se email já existe
-        if (studentUpdateDTO.email() != null && !studentUpdateDTO.email().isBlank()) {
-            if (!studentUpdateDTO.email().equals(userAccount.getEmail())) {
-                if (userAccountRepository.existsByEmail(studentUpdateDTO.email())) {
-                    throw new DuplicateResourceException("Email já em uso por outro usuário.");
-                }
+        String normalizeEmail = studentUpdateDTO.email() == null ? null : studentUpdateDTO.email().toLowerCase(Locale.ROOT);
+        if (normalizeEmail != null && !normalizeEmail.isBlank()) {
+            if (!normalizeEmail.equals(userAccount.getEmail())) {
+                if (userAccountRepository.existsByEmail(normalizeEmail)) {
+                    throw new DuplicateResourceException("O endereço de e-mail informado já está vinculado a outra conta.");                }
             }
         }
 
         // verifica se telefone já existe
-        if (studentUpdateDTO.telephone() != null && !studentUpdateDTO.telephone().isBlank()) {
-            if (!studentUpdateDTO.telephone().equals(studentEntity.getTelephone())) {
-                if (studentRepository.existsByTelephoneIgnoringTenant(studentUpdateDTO.telephone())) {
-                    throw new DuplicateResourceException("Telefone já em uso por outro usuário.");
+        String normalizeTelephone = normalizeTelephone(studentUpdateDTO.telephone());
+        if (normalizeTelephone != null && !normalizeTelephone.isBlank()) {
+            if (!normalizeTelephone.equals(studentEntity.getTelephone())) {
+                if (studentRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
+                    throw new DuplicateResourceException("O telefone informado já está vinculado a outra conta.");
                 }
+
+                studentEntity.setTelephone(normalizeTelephone);
             }
         }
 
@@ -305,6 +342,15 @@ public class StudentService {
             throw new InactiveAccountException("Estudante inativo no sistema: " + authenticatedUserEmail);
         }
 
+        // verifica se tem responsável
+        if (studentEntity.getResponsibleAdult() == null) {
+            throw new BusinessRuleException(BusinessErrorCode.STUDENT_WITHOUT_RESPONSIBLE, Map.of());
+        }
+
+        if (studentEntity.getBirthdate() == null) {
+            throw new BusinessRuleException(BusinessErrorCode.ENTITY_HAS_NO_BIRTHDATE, Map.of());
+        }
+
         // calcula a idade do estudante
         int studentAge = Period.between(studentEntity.getBirthdate(), today()).getYears();
 
@@ -320,7 +366,7 @@ public class StudentService {
 
         // realiza a remoção
         studentEntity.setResponsibleAdult(null);
-        studentEntity.setWithoutResponsibleSince(LocalDate.now());
+        studentEntity.setWithoutResponsibleSince(today());
 
         // publica evento para limpeza de cache remanescente do serviço de restrições
         eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(studentEntity.getId(), studentEntity.getCustomerId()));
@@ -354,6 +400,12 @@ public class StudentService {
         return studentRepository.countStudentsInThisCustomer(customerId);
     }
 
+    private long studentLinkToResponsibleLimit(UUID customerId) {
+        Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
+
+        return customer.getPlan().getMaxStudentsPerResponsible();
+    }
+
     private long studentRegisterLimit(UUID customerId) {
         Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
@@ -361,17 +413,22 @@ public class StudentService {
     }
 
     // "123.456.789-00" e "12345678900" viram o mesmo valor
-    private String normalizeField(String field) {
+    private String normalizeCpfField(String field) {
         return field == null ? null : field.replaceAll("\\D", "");
     }
 
-    // remove caracteres não numéricos e adiciona o prefixo +
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
     private String normalizeTelephone(String telephone) {
         if (telephone == null || telephone.isBlank()) return null;
 
         String digits = telephone.replaceAll("\\D", "");
 
-        return "+" + digits;
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 
     private static String blankToNull(String value) {
@@ -382,6 +439,10 @@ public class StudentService {
     * processa os cursos que atendem a todas as condições p/ o aluno
      * */
     private void enrollmentCourses(Student student, UUID customerId, StudentInstitutionRequestDTO studentInstitutionRequestDTO) {
+        if (studentInstitutionRequestDTO.courseIds() == null || studentInstitutionRequestDTO.courseIds().isEmpty()) {
+            throw new DomainValidationException("Os cursos informados não podem ser nulos ou inválidos");
+        }
+
         institutionRepository.findActiveByIdAndCustomerIdIgnoringTenant(studentInstitutionRequestDTO.institutionId(), customerId)
                 .orElseThrow(() -> new InstitutionNotFoundException("Instituição não encontrada ou inativa"));
 

@@ -16,7 +16,7 @@ public enum CustomerPlan {
     final int maxStopsPerStandardRoute;
     final int maxTotalRouteStops;
 
-    final int maxResponsiblePerStudent;
+    final int maxStudentsPerResponsible;
 
     final int maxPendingInvitations;
 
@@ -36,7 +36,7 @@ public enum CustomerPlan {
     * controle de notificações ao calendário (lembretes automáticos)
     * */
 
-    CustomerPlan(int maxStudents, int maxAdministrators, int maxDrivers, int maxVehicles, int maxInstitutions, int maxStandardRoutes, int maxStopsPerStandardRoute, int maxTotalRouteStops, int maxResponsiblePerStudent, int maxPendingInvitations, int maxHealthDocumentsPerOwner) {
+    CustomerPlan(int maxStudents, int maxAdministrators, int maxDrivers, int maxVehicles, int maxInstitutions, int maxStandardRoutes, int maxStopsPerStandardRoute, int maxTotalRouteStops, int maxStudentsPerResponsible, int maxPendingInvitations, int maxHealthDocumentsPerOwner) {
         this.maxStudents = maxStudents;
         this.maxAdministrators = maxAdministrators;
         this.maxDrivers = maxDrivers;
@@ -45,7 +45,7 @@ public enum CustomerPlan {
         this.maxStandardRoutes = maxStandardRoutes;
         this.maxStopsPerStandardRoute = maxStopsPerStandardRoute;
         this.maxTotalRouteStops = maxTotalRouteStops;
-        this.maxResponsiblePerStudent = maxResponsiblePerStudent;
+        this.maxStudentsPerResponsible = maxStudentsPerResponsible;
         this.maxPendingInvitations = maxPendingInvitations;
         this.maxHealthDocumentsPerOwner = maxHealthDocumentsPerOwner;
     }
@@ -82,8 +82,8 @@ public enum CustomerPlan {
         return maxTotalRouteStops;
     }
 
-    public int getMaxResponsiblePerStudent() {
-        return maxResponsiblePerStudent;
+    public int getMaxStudentsPerResponsible() {
+        return maxStudentsPerResponsible;
     }
 
     public int getMaxPendingInvitations() {
