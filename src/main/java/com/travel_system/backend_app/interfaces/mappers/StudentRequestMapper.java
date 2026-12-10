@@ -10,7 +10,6 @@ import org.mapstruct.*;
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface StudentRequestMapper {
 
-    @Mapping(target = "userAccount.email", source = "email")
     @Mapping(target = "address", source = "addressUpdate")
     @Mapping(target = "telephone", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)

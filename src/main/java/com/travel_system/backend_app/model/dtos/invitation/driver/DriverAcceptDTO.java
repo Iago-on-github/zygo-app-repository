@@ -33,9 +33,11 @@ public record DriverAcceptDTO(
         LocalDate birthdate,
 
         @Valid
+        @NotNull
         AddressRequestDTO addressRequest,
 
         @Valid
+        @NotNull
         CnhRequestDTO cnhRequest
 
 ) {

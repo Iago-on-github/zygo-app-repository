@@ -302,6 +302,8 @@ public class StudentService {
                 if (userAccountRepository.existsByEmail(normalizeEmail)) {
                     throw new DuplicateResourceException("O endereço de e-mail informado já está vinculado a outra conta.");                }
             }
+
+            userAccount.setEmail(normalizeEmail);
         }
 
         // verifica se telefone já existe

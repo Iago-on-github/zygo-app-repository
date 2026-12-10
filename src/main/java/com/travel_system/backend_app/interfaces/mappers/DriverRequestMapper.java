@@ -15,7 +15,7 @@ public interface DriverRequestMapper {
     @Mapping(target = "cnh", source = "driverAccept.cnhRequest")
     @Mapping(target = "address", source = "driverAccept.addressRequest")
     @Mapping(target = "name", source = "driverAccept.name")
-    @Mapping(target = "cpf", source = "driverAccept.cpf")
+    @Mapping(target = "cpf", ignore = true)
     @Mapping(target = "lastName", source = "driverAccept.lastName")
     @Mapping(target = "telephone", ignore = true)
     @Mapping(target = "birthdate", source = "driverAccept.birthdate")
@@ -25,12 +25,11 @@ public interface DriverRequestMapper {
 
     @Mapping(target = "name", source = "name")
     @Mapping(target = "lastName", source = "lastName")
-    @Mapping(target = "telephone", source = "telephone")
+    @Mapping(target = "telephone", ignore = true)
     @Mapping(target = "birthdate", source = "birthdate")
     @Mapping(target = "areaOfActivity", source = "areaOfActivity")
-    @Mapping(target = "cpf", source = "cpf")
+    @Mapping(target = "cpf", ignore = true)
     @Mapping(target = "address", source = "addressUpdate")
-    @Mapping(target = "cnh", source = "cnhUpdate")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void driverUpdateFromDTO(DriverUpdateDTO driverUpdateDTO, @MappingTarget Driver driverEntity);
 

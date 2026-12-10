@@ -41,4 +41,7 @@ public interface CnhRepository extends JpaRepository<Cnh, UUID> {
     Optional<Cnh> findByCnhNumber(@Param("cnhNumber") String cnhNumber);
 
     boolean existsByCnhNumber(@Param("cnhNumber") String cnhNumber);
+
+    Optional<Cnh> getCnhByDriverId(UUID driverId);
+
 }

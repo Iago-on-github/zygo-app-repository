@@ -102,6 +102,9 @@ public class CnhService {
 
         Cnh cnh = cnhRequestMapper.toEntity(dto);
 
+        String normalizeCnhNumberField = normalizeField(dto.cnhNumber());
+
+        cnh.setCnhNumber(normalizeCnhNumberField);
         cnh.assignCustomer(customerId);
 
         return cnhRepository.save(cnh);
@@ -133,6 +136,12 @@ public class CnhService {
 
         return cnhResponseMapper.toDTO(cnhRepository.save(cnh));
     }
+
+    // "123.456.789-00" e "12345678900" viram o mesmo valor
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
 
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();

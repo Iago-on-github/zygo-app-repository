@@ -9,10 +9,7 @@ import com.travel_system.backend_app.model.Customer;
 import com.travel_system.backend_app.model.Driver;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.invitation.driver.DriverProfileDTO;
-import com.travel_system.backend_app.model.dtos.request.CnhNumberSearchRequestDTO;
-import com.travel_system.backend_app.model.dtos.request.CpfSearchRequestDTO;
-import com.travel_system.backend_app.model.dtos.request.DriverUpdateDTO;
-import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
+import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.CnhResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.DriverCnhExpirationDTO;
 import com.travel_system.backend_app.model.dtos.response.DriverResponseDTO;
@@ -33,6 +30,7 @@ import java.util.*;
 
 import static com.travel_system.backend_app.infrastructure.TenantContext.getCurrentTenant;
 import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
+import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserUUID;
 
 @Service
 public class DriverService {
@@ -64,7 +62,7 @@ public class DriverService {
     public Page<DriverResponseDTO> getAllDrivers(String email, String name, String lastName, String neighborhood, String areaOfActivity, Set<Shift> driverShifts, Pageable pageable) {
         UUID customerId = getCurrentTenant();
         if (customerId == null) {
-            throw new AccessDeniedException("Usuário sem Customer vinculado");
+            throw new IllegalStateException("Usuário sem Customer vinculado");
         }
 
         String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
@@ -138,26 +136,40 @@ public class DriverService {
             throw new DuplicateResourceException("Já existe esse driver cadastrado no sistema");
         }
 
-        if (driverRepository.existsByTelephoneIgnoringTenant(dto.driverAccept().telephone())) {
-            throw new DuplicateResourceException("Já existe um user com esse telefone");
+        String normalizeTelephone = normalizeTelephone(dto.driverAccept().telephone());
+        if (driverRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
+            throw new DuplicateResourceException("O telefone informado já está em uso por outro usuário.");
+        }
+
+        String normalizeCpfField = normalizeField(dto.driverAccept().cpf());
+        if (driverRepository.existsByCpfIgnoringTenant(normalizeCpfField)) {
+            throw new DuplicateResourceException("O CPF informado já está em uso por outro usuário.");
+        }
+
+        String normalizeCnhNumberField = normalizeField(dto.driverAccept().cnhRequest().cnhNumber());
+
+        if (driverRepository.existsByCnhNumberIgnoringTenant(normalizeCnhNumberField)) {
+                throw new DuplicateResourceException("O número de CNH informado já está em uso por outro usuário.");
         }
 
         long countDriverInThisCustomer = countDriversInThisCustomer(customerId);
 
         if (countDriverInThisCustomer >= driverRegisterLimit(customerId)) {
-            throw new EntityLimitExceededException("O limite de cadastro para Motoristas no seu plano é de " + driverRegisterLimit(customerId) + ". Para mais cadastros faça um upgrade ou personalize seu plano.");
+            throw new EntityLimitExceededException("O limite de cadastro para Motoristas no seu plano foi atingido. Para mais cadastros faça um upgrade ou personalize seu plano.");
         }
+
+        Driver driver = driverRequestMapper.toEntity(dto);
 
         // cria a CNH do motorista
         Cnh driverCnh = cnhService.createCnh(dto.driverAccept().cnhRequest(), customerId);
 
-        Driver driver = driverRequestMapper.toEntity(dto);
+        driver.setCnh(driverCnh);
 
-        driver.setTelephone(dto.driverAccept().telephone());
+        driver.setTelephone(normalizeTelephone);
+        driver.setCpf(normalizeCpfField);
         driver.setUserAccount(userAccount);
         driver.assignCustomer(customerId);
         driver.setStatus(GeneralStatus.ACTIVE);
-        driver.setCnh(driverCnh);
 
         return driverRepository.save(driver);
     }
@@ -177,48 +189,52 @@ public class DriverService {
 
         // validação p evitar duplicação de recursos no sistema
         if (driverUpdateDTO.email() != null && !driverUpdateDTO.email().isBlank()) {
-            if (!driverUpdateDTO.email().equals(userAccount.getEmail())) {
-                if (userAccountRepository.existsByEmail(driverUpdateDTO.email())) {
+            String normalizeEmail = driverUpdateDTO.email().toLowerCase(Locale.ROOT);
+
+            if (!normalizeEmail.equals(userAccount.getEmail())) {
+                if (userAccountRepository.existsByEmail(normalizeEmail)) {
                     throw new DuplicateResourceException("Email já em uso por outro usuário");
                 }
+
+                userAccount.setEmail(normalizeEmail);
             }
         }
 
         // telefone
         if (driverUpdateDTO.telephone() != null && !driverUpdateDTO.telephone().isBlank()) {
-            if (!driverUpdateDTO.telephone().equals(driverLogged.getTelephone())) {
-                if (driverRepository.existsByTelephone(driverUpdateDTO.telephone())) {
-                    throw new DuplicateResourceException("Telefone já em uso por outro usuário");
+            String normalizeTelephone = normalizeTelephone(driverUpdateDTO.telephone());
+
+            if (!normalizeTelephone.equals(driverLogged.getTelephone())) {
+                if (driverRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
+                    throw new DuplicateResourceException("O telefone informado já está em uso outro por outro usuário.");
                 }
+
+                driverLogged.setTelephone(normalizeTelephone);
             }
         }
 
         // cpf
         if (driverUpdateDTO.cpf() != null && !driverUpdateDTO.cpf().isBlank()) {
-            if (!driverUpdateDTO.cpf().equals(driverLogged.getCpf())) {
-                if (driverRepository.existsByCpfIgnoringTenant(driverUpdateDTO.cpf())) {
+            String normalizeCpfField = normalizeField(driverUpdateDTO.cpf());
+
+            if (!normalizeCpfField.equals(driverLogged.getCpf())) {
+                if (driverRepository.existsByCpfIgnoringTenant(normalizeCpfField)) {
                     throw new DuplicateResourceException("CPF já em uso por outro usuário");
                 }
+
+                driverLogged.setCpf(normalizeCpfField);
             }
         }
 
-        // cnh number
-        if (driverUpdateDTO.cnhUpdate().cnhNumber() != null && !driverUpdateDTO.cnhUpdate().cnhNumber().isBlank()) {
-            if (!driverUpdateDTO.cnhUpdate().cnhNumber().equals(driverLogged.getCnh().getCnhNumber())) {
-                if (driverRepository.existsByCnhNumberIgnoringTenant(driverUpdateDTO.cnhUpdate().cnhNumber())) {
-                    throw new DuplicateResourceException("CNH Number já em uso por outro usuário");
-                }
-            }
+        // update da cnh
+        if (driverUpdateDTO.cnhUpdate() != null) {
+            updateDriverCnh(driverLogged, driverUpdateDTO.cnhUpdate());
         }
 
         driverRequestMapper.driverUpdateFromDTO(driverUpdateDTO, driverLogged);
 
         if (driverUpdateDTO.password() != null && !driverUpdateDTO.password().isBlank()) {
             userAccount.setPassword(passwordEncoder.encode(driverUpdateDTO.password()));
-        }
-
-        if (driverUpdateDTO.cnhUpdate().cnhCategories() != null && !driverUpdateDTO.cnhUpdate().cnhCategories().isEmpty()) {
-            driverLogged.getCnh().getCnhCategories().addAll(driverUpdateDTO.cnhUpdate().cnhCategories());
         }
 
         Driver savedDriver = driverRepository.save(driverLogged);
@@ -233,15 +249,21 @@ public class DriverService {
         Driver driver = driverRepository.findByEmail(authenticatedUserEmail)
                 .orElseThrow(() -> new EntityNotFoundException("Motorista não encontrado para o email: " + authenticatedUserEmail));
 
+        if (driver.getStatus() == driverStatus.status()) {
+            throw new DuplicateResourceException("Motorista já com o status " + driverStatus.status());
+        }
+
+        boolean hasActiveTravel = travelRepository.existsByDriverIdAndTravelStatusIn(driver.getId(), List.of(TravelStatus.PENDING, TravelStatus.TRAVELLING));
+
+        if (hasActiveTravel) {
+            throw new BusinessRuleException(BusinessErrorCode.DRIVER_HAS_TRIP_IN_PROGRESS, Map.of());
+        }
+
         // verifica se o motorista possui uma viagem agendada
         if (travelRepository.existsByDriverIdAndScheduledTrip(driver.getId())) {
             throw new BusinessRuleException(
                     BusinessErrorCode.DRIVER_HAS_SCHEDULED_TRAVEL,
                     Map.of());
-        }
-
-        if (driver.getStatus() == driverStatus.status()) {
-            throw new DuplicateResourceException("Motorista já com o status " + driverStatus);
         }
 
         driver.setStatus(driverStatus.status());
@@ -253,10 +275,66 @@ public class DriverService {
         return driverRepository.countDriverInThisCustomer(customerId);
     }
 
+    private void updateDriverCnh(Driver driver, CnhUpdateDTO dto) {
+        if (driver.getCnh() == null) {
+            throw new CnhNotFoundException("Não foi possível atualizar a CNH: os dados da CNH não foram encontrados. Verifique você tem uma CNH cadastrada.");
+        }
+
+        Cnh driverCnh = driver.getCnh();
+
+        // cnh number
+        if (dto.cnhNumber() != null && !dto.cnhNumber().isBlank()) {
+            String normalizeCnhNumberField = normalizeField(dto.cnhNumber());
+
+            if (!normalizeCnhNumberField.equals(driver.getCnh().getCnhNumber())) {
+                if (driverRepository.existsByCnhNumberIgnoringTenant(normalizeCnhNumberField)) {
+                    throw new DuplicateResourceException("Esse número de CNH já em uso por outro usuário");
+                }
+
+                driverCnh.setCnhNumber(normalizeCnhNumberField);
+            }
+        }
+
+        // cnh categories
+        if (dto.cnhCategories() != null && !dto.cnhCategories().isEmpty()) {
+            driverCnh.getCnhCategories().addAll(EnumSet.copyOf(dto.cnhCategories()));
+        }
+
+        // cnhExpirationDate
+        if (dto.cnhExpirationDate() != null) {
+            driverCnh.setCnhExpirationDate(dto.cnhExpirationDate());
+        }
+
+        // cnhFirstIssueDate
+        if (dto.cnhFirstIssueDate() != null) {
+            driverCnh.setCnhFirstIssueDate(dto.cnhFirstIssueDate());
+        }
+
+    }
+
     private long driverRegisterLimit(UUID customerId) {
         Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
-        return customer.getPlan().getMaxAdministrators();
+        return customer.getPlan().getMaxDrivers();
+    }
+
+    // "123.456.789-00" e "12345678900" viram o mesmo valor
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 
     private static String blankToNull(String value) {

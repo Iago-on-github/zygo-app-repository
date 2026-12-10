@@ -16,6 +16,7 @@ public interface CnhRequestMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "customerId", ignore = true)
+    @Mapping(target = "cnhNumber", ignore = true)
     Cnh toEntity(CnhRequestDTO dto);
 
     @Mapping(target = "id", ignore = true)
