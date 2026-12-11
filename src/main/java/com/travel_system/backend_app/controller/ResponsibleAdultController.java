@@ -3,6 +3,7 @@ package com.travel_system.backend_app.controller;
 import com.travel_system.backend_app.annotations.RequireAccess;
 import com.travel_system.backend_app.model.dtos.request.CpfSearchRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.ResponsibleAdultUpdateDTO;
+import com.travel_system.backend_app.model.dtos.request.TransferStudentToAnotherResponsibleDTO;
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.ResponsibleAdultResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.StudentResponsibleAdultDTO;
@@ -50,12 +51,6 @@ public class ResponsibleAdultController {
     }
 
     @RequireAccess(AccessCategory.ADMINISTRATOR)
-    @GetMapping("/name")
-    public ResponseEntity<Page<ResponsibleAdultResponseDTO>> getResponsibleAdultByName(@RequestParam String name, @PageableDefault(size = 15) @SortDefault(sort = "name", direction = Sort.Direction.ASC) Pageable pageable) {
-        return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultByName(name, pageable));
-    }
-
-    @RequireAccess(AccessCategory.ADMINISTRATOR)
     @GetMapping("/search-by-cpf")
     public ResponseEntity<ResponsibleAdultResponseDTO> getResponsibleAdultByCpf(@Valid @RequestBody CpfSearchRequestDTO dto) {
         return ResponseEntity.ok().body(responsibleAdultService.getResponsibleAdultByCpf(dto));
@@ -99,9 +94,9 @@ public class ResponsibleAdultController {
         return ResponseEntity.ok().build();
     }
 
-    @PatchMapping("/{newResponsibleAdultId}/transfer/{studentIdToTransfer}")
-    public ResponseEntity<Void> transferStudentToAnotherResponsible(@PathVariable UUID newResponsibleAdultId, @PathVariable UUID studentIdToTransfer) {
-        responsibleAdultService.transferStudentToAnotherResponsible(newResponsibleAdultId, studentIdToTransfer);
+    @PatchMapping("/transfer/{studentIdToTransfer}")
+    public ResponseEntity<Void> transferStudentToAnotherResponsible(@Valid @RequestBody TransferStudentToAnotherResponsibleDTO dto, @PathVariable UUID studentIdToTransfer) {
+        responsibleAdultService.transferStudentToAnotherResponsible(dto, studentIdToTransfer);
 
         return ResponseEntity.ok().build();
     }

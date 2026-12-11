@@ -29,6 +29,7 @@ public record ResponsibleAdultAcceptDTO(
         LocalDate birthdate,
 
         @Valid
+        @NotNull
         AddressRequestDTO addressRequest
 ) {
 }

@@ -11,10 +11,12 @@ import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.invitation.responsible.ResponsibleAdultProfileDTO;
 import com.travel_system.backend_app.model.dtos.request.CpfSearchRequestDTO;
 import com.travel_system.backend_app.model.dtos.request.ResponsibleAdultUpdateDTO;
+import com.travel_system.backend_app.model.dtos.request.TransferStudentToAnotherResponsibleDTO;
 import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
 import com.travel_system.backend_app.model.dtos.response.ResponsibleAdultResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.StudentResponsibleAdultDTO;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
+import com.travel_system.backend_app.model.enums.ResponsibleAdultType;
 import com.travel_system.backend_app.model.enums.StudentRelationshipType;
 import com.travel_system.backend_app.repository.CustomerRepository;
 import com.travel_system.backend_app.repository.ResponsibleAdultRepository;
@@ -75,7 +77,7 @@ public class ResponsibleAdultService {
     public Page<ResponsibleAdultResponseDTO> getAllResponsibleAdults(String email, String name, String lastName, String neighborhood, Pageable pageable) {
         UUID customerId = getCurrentTenant();
         if (customerId == null) {
-            throw new AccessDeniedException("Usuário sem Customer vinculado");
+            throw new IllegalStateException("Usuário sem Customer vinculado");
         }
 
         String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
@@ -101,17 +103,11 @@ public class ResponsibleAdultService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ResponsibleAdultResponseDTO> getResponsibleAdultByName(String responsibleAdultName, Pageable pageable) {
-        return responsibleAdultRepository.findByName(responsibleAdultName, pageable).map(responsibleAdultResponseMapper::toDTO);
-
-    }
-
-    @Transactional(readOnly = true)
     public ResponsibleAdultResponseDTO getResponsibleAdultByCpf(CpfSearchRequestDTO dto) {
         String normalizeCpf = dto.cpf() == null ? null : dto.cpf().replaceAll("\\D", "");
 
         ResponsibleAdult responsibleAdult = responsibleAdultRepository.findByCpf(normalizeCpf)
-                .orElseThrow(() -> new EntityNotFoundException("Entidade ResponsibleAdult não encontrada pelo Cpf: " + normalizeCpf));
+                .orElseThrow(() -> new EntityNotFoundException("Usuário não encontrado."));
 
         return responsibleAdultResponseMapper.toDTO(responsibleAdult);
     }
@@ -126,7 +122,13 @@ public class ResponsibleAdultService {
 
     @Transactional(readOnly = true)
     public Set<StudentResponsibleAdultDTO> getStudentsByResponsibleAdult(UUID responsibleAdultId) {
-        return responsibleAdultRepository.findStudentsById(responsibleAdultId);
+        Set<StudentResponsibleAdultDTO> studentsById = responsibleAdultRepository.findStudentsById(responsibleAdultId);
+
+        if (studentsById.isEmpty()) {
+            return Set.of();
+        }
+
+        return studentsById;
     }
 
     @Transactional(readOnly = true)
@@ -142,20 +144,17 @@ public class ResponsibleAdultService {
     public ResponsibleAdult createForExistingAccount(UserAccount userAccount, UUID customerId, ResponsibleAdultProfileDTO profileDTO) {
 
         if (responsibleAdultRepository.existsByUserAccountIdIgnoringTenant(userAccount.getId())) {
-            throw new DuplicateResourceException("Esse user já existe no sistema");
+            throw new DuplicateResourceException("Esse user já existe no sistema como um responsável");
         }
 
-        // validação de email (locais), telefone e cpf (globais)
-        if (responsibleAdultRepository.existsByEmail(userAccount.getEmail())) {
-            throw new DuplicateResourceException("Esse email já existe no sistema");
+        String normalizeTelephone = normalizeTelephone(profileDTO.responsibleAdultAccept().telephone());
+        if (responsibleAdultRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
+            throw new DuplicateResourceException("O telefone informado já está em uso por outro usuário no sistema.");
         }
 
-        if (responsibleAdultRepository.existsByTelephoneIgnoringTenant(profileDTO.responsibleAdultAccept().telephone())) {
-            throw new DuplicateResourceException("Esse telefone já existe no sistema");
-        }
-
-        if (responsibleAdultRepository.existsByCpfIgnoringTenant(profileDTO.responsibleAdultAccept().cpf())) {
-            throw new DuplicateResourceException("Esse cpf já existe no sistema");
+        String normalizeCpfField = normalizeField(profileDTO.responsibleAdultAccept().cpf());
+        if (responsibleAdultRepository.existsByCpfIgnoringTenant(normalizeCpfField)) {
+            throw new DuplicateResourceException("O Cpf informado já está em uso no sistema");
         }
 
         // validação para idade
@@ -167,7 +166,8 @@ public class ResponsibleAdultService {
 
         ResponsibleAdult responsibleAdult = responsibleAdultRequestMapper.toEntity(profileDTO);
 
-        responsibleAdult.setTelephone(normalizeTelephone(profileDTO.responsibleAdultAccept().telephone()));
+        responsibleAdult.setTelephone(normalizeTelephone);
+        responsibleAdult.setCpf(normalizeCpfField);
         responsibleAdult.setUserAccount(userAccount);
         responsibleAdult.assignCustomer(customerId);
         responsibleAdult.setStatus(GeneralStatus.ACTIVE);
@@ -182,30 +182,48 @@ public class ResponsibleAdultService {
         ResponsibleAdult responsibleAdult = responsibleAdultRepository.findByEmail(authenticatedUserEmail)
                 .orElseThrow(() -> new EntityNotFoundException("Entidade ResponsibleAdult não encontrada pelo email: " + authenticatedUserEmail));
 
-        // validações de duplicação
+        if (responsibleAdult.getStatus() == GeneralStatus.INACTIVE) {
+            throw new InactiveAccountModificationException("Sua conta está inativa, não é possível prosseguir");
+        }
+
+        UserAccount userAccount = responsibleAdult.getUserAccount();
+
+        // email
         if (dto.email() != null && !dto.email().isBlank()) {
-            if (!dto.email().equals(responsibleAdult.getUserAccount().getEmail())) {
-                if (userAccountRepository.existsByEmail(dto.email())) {
-                    throw new DuplicateResourceException("Já existe um responsável com o email: " + dto.email());
+            String normalizeEmail = dto.email().toLowerCase(Locale.ROOT);
+
+            if (!normalizeEmail.equals(responsibleAdult.getUserAccount().getEmail())) {
+                if (userAccountRepository.existsByEmail(normalizeEmail)) {
+                    throw new DuplicateResourceException("Já existe um usuário cadastrado com esse email.");
                 }
+
+                userAccount.setEmail(normalizeEmail);
             }
         }
 
         // cpf
         if (dto.cpf() != null && !dto.cpf().isBlank()) {
-            if (!dto.cpf().equals(responsibleAdult.getCpf())) {
-                if (responsibleAdultRepository.existsByCpfIgnoringTenant(dto.cpf())) {
-                    throw new DuplicateResourceException("Já existe um responsável com o CPF: " + dto.cpf());
+            String normalizeCpfField = normalizeField(dto.cpf());
+
+            if (!normalizeCpfField.equals(responsibleAdult.getCpf())) {
+                if (responsibleAdultRepository.existsByCpfIgnoringTenant(normalizeCpfField)) {
+                    throw new DuplicateResourceException("Já existe um usuário cadastrado com esse cpf");
                 }
+
+                responsibleAdult.setCpf(normalizeCpfField);
             }
         }
 
         // telephone
         if (dto.telephone() != null && !dto.telephone().isBlank()) {
-            if (!dto.telephone().equals(responsibleAdult.getTelephone())) {
-                if (responsibleAdultRepository.existsByTelephoneIgnoringTenant(dto.telephone())) {
-                    throw new DuplicateResourceException("Já existe um responsável com o Telefone: " + dto.telephone());
+            String normalizeTelephone = normalizeTelephone(dto.telephone());
+
+            if (!normalizeTelephone.equals(responsibleAdult.getTelephone())) {
+                if (responsibleAdultRepository.existsByTelephoneIgnoringTenant(normalizeTelephone)) {
+                    throw new DuplicateResourceException("Já existe um usuário cadastrado com o telefone informado");
                 }
+
+                responsibleAdult.setTelephone(normalizeTelephone);
             }
         }
 
@@ -217,8 +235,6 @@ public class ResponsibleAdultService {
                 throw new UnderageResponsibleAdultException("O responsável deve ter 18 anos ou mais");
             }
         }
-
-        UserAccount userAccount = responsibleAdult.getUserAccount();
 
         ResponsibleAdult responsibleAdultUpdated = responsibleAdultRequestMapper.toUpdate(dto, responsibleAdult);
 
@@ -240,13 +256,32 @@ public class ResponsibleAdultService {
                 .orElseThrow(() -> new EntityNotFoundException("Entidade ResponsibleAdult não encontrada pelo email: " + authenticatedUserEmail));
 
         if (responsibleAdult.getStatus() == dto.status()) {
-            throw new DuplicateResourceException("ResponsibleAdult já está com status, " + dto);
+            throw new DuplicateResourceException("ResponsibleAdult já está com o status de " + dto.status());
         }
 
-        // caso haja estudantes menores de idade vinculados não deixa desativar
-        if (!responsibleAdult.getStudents().isEmpty()) {
-            throw new MinorStudentResponsibleAdultTransferRequiredException("Existem estudantes menores de idade vinculados a essa conta. É necessário atribuir um novo responsável para eles para continuar com a desativação");
+        boolean hasMinorStudent = responsibleAdult.getStudents().stream()
+                .anyMatch(s -> Period.between(s.getBirthdate(), today()).getYears() < 18);
+
+        // válido apenas se for desativar
+        if (dto.status() == GeneralStatus.INACTIVE) {
+            // caso haja estudantes menores de idade vinculados e o customer exigir o vínculo não deixa desativar
+
+            if (hasMinorStudent) {
+                boolean isRequireResponsible = customerRepository.findRequireResponsibleForMinorById(responsibleAdult.getCustomerId());
+
+                if (isRequireResponsible) {
+                    throw new MinorStudentResponsibleAdultTransferRequiredException(
+                            "Você possui ao menos um estudante menor de idade vinculado e o espaço exige o vínculo obrigatório de menores com responsáveis. " +
+                                    "Para prosseguir, será necessário realizar o desvínculo com o menor através do processo de transferência de responsável."
+                    );
+                }
+            }
         }
+
+        /*
+        * aqui não entra evento de limpeza de cache para restrições dos alunos ou seta withoutResponsibleSince no student
+        * pq não há remoção do menor. O vínculo continua, só fica desativado caso as regras sejam atendidas.
+        * */
 
         responsibleAdult.setStatus(dto.status());
 
@@ -274,12 +309,18 @@ public class ResponsibleAdultService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrado pelo ID: " + studentId));
 
+        // valida mesmo customer
+        validateSameCustomer(student.getCustomerId(), responsibleAdult.getCustomerId());
+
+        // obriga existir data de nascimento para que, caso a regra de requerimento de responsável p/ estudnates menores esteja ativada
+        // um estudante menor tenha que realizar o vínculo
+        if (student.getBirthdate() == null) {
+            throw new IllegalStateException("O estudante não possui data de nascimento cadastrada");
+        }
+
         if (student.getStatus() == GeneralStatus.INACTIVE) {
             throw new InactiveAccountException("O estudante informado está desativado no sistema");
         }
-
-        // valida mesmo customer
-        validateSameCustomer(student.getCustomerId(), responsibleAdult.getCustomerId());
 
         ResponsibleAdult responsibleAdultByStudent = student.getResponsibleAdult();
 
@@ -291,7 +332,7 @@ public class ResponsibleAdultService {
         long currentStudents = studentRepository.countByResponsibleAdultId(responsibleAdult.getId());
 
         // verifica quantidade máxima de alunos
-        if (currentStudents >= MAX_STUDENTS_PER_RESPONSIBLE_ADULT) {
+        if (currentStudents >= studentLinkToResponsibleLimit(student.getCustomerId())) {
             throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima permitida de estudantes");
         }
 
@@ -306,13 +347,16 @@ public class ResponsibleAdultService {
     }
 
     /*
-    * trsferir estudantes para outro responsável
-    * remove o estudante a ser transferido do responsável atual e adc no outro
-    * importante pois estudantes menores de idade não podem ser desvinculados e deixados sem um responsável
+    * transfere estudantes menores de idade para outro responsável
+    * remove o relacionamento do estudante com o responsável atual e o realiza o vínculo com o novo responsável
     * */
     @Transactional
-    public void transferStudentToAnotherResponsible(UUID newResponsibleAdultId, UUID studentIdToTransfer) {
+    public void transferStudentToAnotherResponsible(TransferStudentToAnotherResponsibleDTO dto, UUID studentIdToTransfer) {
         String authenticatedUserEmail = getAuthenticatedUserEmail();
+
+        UUID newResponsibleAdultId = dto.newResponsibleAdultId();
+        StudentRelationshipType studentRelationshipType = dto.relationshipType();
+        ResponsibleAdultType responsibleAdultType = dto.responsibleAdultType();
 
         ResponsibleAdult currentResponsibleAdult = responsibleAdultRepository.findByEmail(authenticatedUserEmail)
                         .orElseThrow(() -> new EntityNotFoundException("ResponsibleAdult não encontrado para o usuário autenticado"));
@@ -325,6 +369,8 @@ public class ResponsibleAdultService {
         Student student = studentRepository.findById(studentIdToTransfer)
                 .orElseThrow(() -> new EntityNotFoundException("Student não encontrado pelo ID: " + studentIdToTransfer));
 
+        int studentAge = Period.between(student.getBirthdate(), today()).getYears();
+
         ResponsibleAdult studentCurrentResponsibleAdult = student.getResponsibleAdult();
 
         // verifica se o student está vinculado ao responsável autenticiado
@@ -332,43 +378,48 @@ public class ResponsibleAdultService {
             throw new StudentNotAssociatedWithResponsibleAdultException("O estudante informado não está vinculado ao responsável autenticado");
         }
 
-        int studentAge = Period.between(student.getBirthdate(), today()).getYears();
-
-        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
-
-        // caso o estudante seja menor e a config do customer exiga um vínculo com responsável, necessário vincular um outro a ele
-        if (studentAge < 18 && requireResponsibleForMinors) {
-            log.debug("Estudante menor de idade, necessário vincular um novo responsável.");
-
-            ResponsibleAdult newResponsibleAdult = responsibleAdultRepository.findById(newResponsibleAdultId)
-                    .orElseThrow(() -> new EntityNotFoundException("ResponsibleAdult não encontrado pelo ID: " + newResponsibleAdultId));
-
-            if (newResponsibleAdult.getStatus() == GeneralStatus.INACTIVE) {
-                throw new InactiveAccountException("O novo responsável está desativado no sistema");
-            }
-
-            if (currentResponsibleAdult.getId().equals(newResponsibleAdult.getId())) {
-                throw new CannotTransferStudentToSameResponsibleAdultException("Não é possível transferir o estudante para o mesmo responsável");
-            }
-
-            long currentStudents = studentRepository.countByResponsibleAdultId(newResponsibleAdult.getId());
-
-            // verifica quantidade máxima de alunos
-
-            if (currentStudents >= MAX_STUDENTS_PER_RESPONSIBLE_ADULT) {
-                throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima permitida de estudantes");
-            }
-            // adciona o novo
-            newResponsibleAdult.addStudent(student);
+        if (studentAge >= 18) {
+            throw new IllegalArgumentException("Operação permitida apenas para estudantes menores de idade.");
         }
 
-        student.setWithoutResponsibleSince(null);
+        // caso o estudante seja menor
 
-        // publica evento para limpeza de cache remanescente do serviço de restrições
-        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
+        ResponsibleAdult newResponsibleAdult = responsibleAdultRepository.findById(newResponsibleAdultId)
+                .orElseThrow(() -> new EntityNotFoundException("ResponsibleAdult não encontrado pelo ID: " + newResponsibleAdultId));
+
+        validateSameCustomer(student.getCustomerId(), newResponsibleAdult.getCustomerId());
+
+        if (currentResponsibleAdult.getId().equals(newResponsibleAdult.getId())) {
+            throw new CannotTransferStudentToSameResponsibleAdultException("Não é possível transferir o estudante para o mesmo responsável");
+        }
+
+        if (newResponsibleAdult.getStatus() == GeneralStatus.INACTIVE) {
+            throw new InactiveAccountException("O novo responsável está desativado no sistema");
+        }
+
+        long currentStudents = studentRepository.countByResponsibleAdultId(newResponsibleAdult.getId());
+
+        // verifica quantidade máxima de alunos
+        if (currentStudents >= studentLinkToResponsibleLimit(student.getCustomerId())) {
+            throw new ResponsibleAdultStudentLimitExceededException("O responsável atingiu a quantidade máxima permitida de estudantes");
+        }
 
         // remove do atual
         currentResponsibleAdult.removeStudent(student);
+
+        // adciona o novo
+        newResponsibleAdult.addStudent(student);
+        student.setStudentRelationshipType(studentRelationshipType);
+
+        newResponsibleAdult.setResponsibleAdultType(responsibleAdultType);
+
+        student.setWithoutResponsibleSince(null);
+
+        studentRepository.save(student);
+        responsibleAdultRepository.save(newResponsibleAdult);
+
+        // publica evento para limpeza de cache remanescente do serviço de restrições
+        eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(student.getId(), student.getCustomerId()));
     }
 
     // desvincular estudantes = mesma lógica acima caso seja menor
@@ -386,27 +437,27 @@ public class ResponsibleAdultService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new EntityNotFoundException("Estudante não encontrado pelo ID: " + studentId));
 
-        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
-
         // valida mesmo customer
         validateSameCustomer(student.getCustomerId(), responsibleAdult.getCustomerId());
 
         int studentAge = Period.between(student.getBirthdate(), today()).getYears();
 
+        ResponsibleAdult responsibleAdultByStudent = student.getResponsibleAdult();
+
+        // verifica se o estudante não está vinculado com o responsável
+        if (responsibleAdultByStudent == null || !responsibleAdultByStudent.getId().equals(responsibleAdult.getId())) {
+            throw new StudentNotAssociatedWithResponsibleAdultException("O estudante informado não está vinculado ao responsável autenticado");
+        }
+
+        boolean requireResponsibleForMinors = customerRepository.findRequireResponsibleForMinorById(student.getCustomerId());
+
         if (studentAge < 18 && requireResponsibleForMinors) {
             throw new MinorStudentResponsibleAdultTransferRequiredException("Não é possível seguir com a operação, é necessário vincular um novo responsável ao estudante menor de idade.");
         }
 
-        ResponsibleAdult responsibleAdultByStudent = student.getResponsibleAdult();
-
-        // verifica se o estudante não está vinculado com o responsável
-        if (responsibleAdultByStudent != null && !responsibleAdultByStudent.getId().equals(responsibleAdult.getId())) {
-            throw new StudentNotAssociatedWithResponsibleAdultException("O estudante informado não está vinculado ao responsável autenticado");
-        }
-
         responsibleAdult.removeStudent(student);
 
-        student.setWithoutResponsibleSince(LocalDate.now());
+        student.setWithoutResponsibleSince(today());
 
         // publica evento para limpeza de cache remanescente do serviço de restrições
         eventPublisher.publishEvent(new ResponsibleLinkChangedEvent(studentId, student.getCustomerId()));
@@ -419,18 +470,34 @@ public class ResponsibleAdultService {
             throw new CustomerMismatchException("Divergência entre customer identificada entre as entidades.");
         }
     }
-    
+
+    private long studentLinkToResponsibleLimit(UUID customerId) {
+        Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
+
+        return customer.getPlan().getMaxStudentsPerResponsible();
+    }
+
     private LocalDate today() {
         return customerTimeService.today();
     }
 
-    // remove caracteres não numéricos e adiciona o prefixo +
+    // "123.456.789-00" e "12345678900" viram o mesmo valor
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
     private String normalizeTelephone(String telephone) {
         if (telephone == null || telephone.isBlank()) return null;
 
         String digits = telephone.replaceAll("\\D", "");
 
-        return "+" + digits;
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 
     private static String blankToNull(String value) {
