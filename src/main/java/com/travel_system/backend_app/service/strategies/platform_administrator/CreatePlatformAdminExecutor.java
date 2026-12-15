@@ -63,7 +63,7 @@ public class CreatePlatformAdminExecutor implements SensitiveOperationExecutorSt
         userAccount.setEmail(platformAdministratorCreationPayload.email());
         userAccount.setPassword(platformAdministratorCreationPayload.hashPassword()); // ja vem encoded
         userAccount.setUserAccountType(UserAccountType.PLATFORM_ADMINISTRATOR);
-        permissionsService.assignPermissions(userAccount, TargetUserType.PLATFORM_ADMINISTRATOR);
+        permissionsService.assignPermissions(userAccount, UserAccountType.PLATFORM_ADMINISTRATOR);
 
         UserAccount savedUserAccount = userAccountRepository.save(userAccount);
 

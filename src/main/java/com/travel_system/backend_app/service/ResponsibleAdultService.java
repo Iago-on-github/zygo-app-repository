@@ -54,6 +54,7 @@ public class ResponsibleAdultService {
     private final StudentRepository studentRepository;
 
     private final PasswordEncoder passwordEncoder;
+    private final UserAccountService userAccountService;
     private final CustomerTimeService customerTimeService;
 
     private final ResponsibleAdultRequestMapper responsibleAdultRequestMapper;
@@ -61,12 +62,13 @@ public class ResponsibleAdultService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public ResponsibleAdultService(ResponsibleAdultRepository responsibleAdultRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, StudentRepository studentRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, ResponsibleAdultRequestMapper responsibleAdultRequestMapper, ResponsibleAdultResponseMapper responsibleAdultResponseMapper, ApplicationEventPublisher eventPublisher) {
+    public ResponsibleAdultService(ResponsibleAdultRepository responsibleAdultRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, StudentRepository studentRepository, PasswordEncoder passwordEncoder, UserAccountService userAccountService, CustomerTimeService customerTimeService, ResponsibleAdultRequestMapper responsibleAdultRequestMapper, ResponsibleAdultResponseMapper responsibleAdultResponseMapper, ApplicationEventPublisher eventPublisher) {
         this.responsibleAdultRepository = responsibleAdultRepository;
         this.userAccountRepository = userAccountRepository;
         this.customerRepository = customerRepository;
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.userAccountService = userAccountService;
         this.customerTimeService = customerTimeService;
         this.responsibleAdultRequestMapper = responsibleAdultRequestMapper;
         this.responsibleAdultResponseMapper = responsibleAdultResponseMapper;
@@ -240,7 +242,8 @@ public class ResponsibleAdultService {
 
         // atualiza senha
         if (dto.password() != null && !dto.password().isBlank()) {
-            userAccount.setPassword(passwordEncoder.encode(dto.password()));
+            userAccountService.changePassword(userAccount, passwordEncoder.encode(dto.password()));
+
         }
 
         responsibleAdultRepository.save(responsibleAdultUpdated);

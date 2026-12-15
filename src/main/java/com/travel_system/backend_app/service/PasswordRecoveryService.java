@@ -46,6 +46,8 @@ public class PasswordRecoveryService {
     private final StringRedisTemplate redisTemplate;
 
     private final Clock clock;
+
+    private final UserAccountService userAccountService;
     private final PasswordEncoder passwordEncoder;
 
     // estrututra "pwd-recovery:limit:{hash-identificador}:{data}
@@ -71,11 +73,12 @@ public class PasswordRecoveryService {
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
 
-    public PasswordRecoveryService(UserAccountRepository userAccountRepository, StringRedisTemplate redisTemplate, Clock clock, PasswordEncoder passwordEncoder,
+    public PasswordRecoveryService(UserAccountRepository userAccountRepository, StringRedisTemplate redisTemplate, Clock clock, UserAccountService userAccountService, PasswordEncoder passwordEncoder,
                                    @Qualifier("checkAndIncrementPasswordRecoveryScript") RedisScript<Long> checkAndIncrementPasswordRecoveryScript, ApplicationEventPublisher eventPublisher, TransactionTemplate transactionTemplate) {
         this.userAccountRepository = userAccountRepository;
         this.redisTemplate = redisTemplate;
         this.clock = clock;
+        this.userAccountService = userAccountService;
         this.passwordEncoder = passwordEncoder;
         this.checkAndIncrementPasswordRecoveryScript = checkAndIncrementPasswordRecoveryScript;
         this.eventPublisher = eventPublisher;
@@ -176,7 +179,7 @@ public class PasswordRecoveryService {
         return new PasswordRecoveryResponseDTO(resetToken, RESET_TOKEN_TTL.toMinutes());
     }
 
-    public UserAccount reset(PasswordRecoveryResetDTO dto) {
+    public void reset(PasswordRecoveryResetDTO dto) {
         String resetKey = buildResetKey(calculateTokenHMAC(secretKey, dto.resetToken()));
 
         // lê o token
@@ -221,8 +224,7 @@ public class PasswordRecoveryService {
 
         // troca a senha dentro de uma transação
         transactionTemplate.executeWithoutResult(status -> {
-            userAccount.setPassword(passwordEncoder.encode(dto.newPassword()));
-            userAccount.setPasswordChanged(clock.instant().truncatedTo(ChronoUnit.SECONDS));
+            userAccountService.changePassword(userAccount, passwordEncoder.encode(dto.newPassword()));
 
             userAccountRepository.save(userAccount);
 
@@ -231,8 +233,6 @@ public class PasswordRecoveryService {
 
             eventPublisher.publishEvent(new PasswordChangedEvent(userAccount.getId(), userAccount.getEmail(), userAccount.getPasswordChanged()));
         });
-
-        return userAccount;
     }
 
     private void putCacheCode(String key, String values, Duration expiresAt) {

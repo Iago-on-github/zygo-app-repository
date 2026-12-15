@@ -2,25 +2,18 @@ package com.travel_system.backend_app.resolvers;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.travel_system.backend_app.config.TokenConfig;
-import com.travel_system.backend_app.exceptions.CustomerNotFoundException;
 import com.travel_system.backend_app.model.UserAccount;
-import com.travel_system.backend_app.model.dtos.ProfileRef;
 import com.travel_system.backend_app.model.dtos.ownApi.RestrictionSubject;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.UserAccountRepository;
-import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
-import static com.travel_system.backend_app.infrastructure.TenantContext.getCurrentTenant;
 
 /*
 * responsável por montar o RestrictionSubject para as entidades de domínio elegíveis. Os demais recebem null

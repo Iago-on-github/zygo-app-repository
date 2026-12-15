@@ -1,15 +1,18 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.ownApi.AccessRestrictionSummary;
 import com.travel_system.backend_app.model.dtos.ownApi.RestrictionSubject;
 import com.travel_system.backend_app.model.dtos.ownApi.RestrictionsResponseDTO;
 import com.travel_system.backend_app.model.dtos.security.AuthTokens;
 import com.travel_system.backend_app.model.enums.RestrictionLevel;
+import com.travel_system.backend_app.model.enums.TokenRevokedReason;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import com.travel_system.backend_app.resolvers.RestrictionSubjectResolver;
 import com.travel_system.backend_app.resolvers.UserProfileResolver;
 import com.travel_system.backend_app.service.profilePicture.UserProfilePictureService;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,14 +39,18 @@ public class UserAccountService {
     private final UserProfilePictureService userProfilePictureService;
     private final AccountDeletionService accountDeletionService;
     private final CustomerMembershipService customerMembershipService;
+    private final RefreshTokenService refreshTokenService;
+    private final CustomerTimeService customerTimeService;
 
     private final RestrictionSubjectResolver restrictionSubjectResolver;
     private final AccessRestrictionService accessRestrictionService;
 
-    public UserAccountService(UserProfilePictureService userProfilePictureService, AccountDeletionService accountDeletionService, CustomerMembershipService customerMembershipService, RestrictionSubjectResolver restrictionSubjectResolver, AccessRestrictionService accessRestrictionService) {
+    public UserAccountService(UserProfilePictureService userProfilePictureService, AccountDeletionService accountDeletionService, CustomerMembershipService customerMembershipService, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, RestrictionSubjectResolver restrictionSubjectResolver, AccessRestrictionService accessRestrictionService) {
         this.userProfilePictureService = userProfilePictureService;
         this.accountDeletionService = accountDeletionService;
         this.customerMembershipService = customerMembershipService;
+        this.refreshTokenService = refreshTokenService;
+        this.customerTimeService = customerTimeService;
         this.restrictionSubjectResolver = restrictionSubjectResolver;
         this.accessRestrictionService = accessRestrictionService;
     }
@@ -95,5 +102,13 @@ public class UserAccountService {
         AccessRestrictionSummary summary = accessRestrictionService.getSummary(subject.get());
 
         return new RestrictionsResponseDTO(summary.lvl(), summary.restrictions(), summary.blockedCategories());
+    }
+
+    // muda a senha do user e realiza o revoke da sessão
+    public void changePassword(UserAccount userAccount, String encodedPassword) {
+        userAccount.setPassword(encodedPassword);
+        userAccount.setPasswordChanged(customerTimeService.instant());
+
+        refreshTokenService.revokeAllForUser(userAccount.getId(), TokenRevokedReason.PASSWORD_CHANGED);
     }
 }

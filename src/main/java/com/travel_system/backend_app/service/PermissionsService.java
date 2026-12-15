@@ -25,28 +25,16 @@ public class PermissionsService {
     }
 
     @Transactional
-    public void assignPermissions(UserAccount expectedUserAccount, TargetUserType expectedType) {
-        String permission = resolveUserType(expectedType);
+    public void assignPermissions(UserAccount expectedUserAccount, UserAccountType userAccountType) {
+        String role = userAccountType.getRole();
 
-        Permissions perm = permissionsRepository.findByDescription(permission)
+        Permissions perm = permissionsRepository.findByDescription(role)
                 .orElseThrow(() -> new PermissionNotFoundException("Permissão não encontrada"));
 
+        expectedUserAccount.getPermissions().clear();
         expectedUserAccount.getPermissions().add(perm);
 
         userAccountRepository.save(expectedUserAccount);
-    }
-
-    private String resolveUserType(TargetUserType targetUserType) {
-        UserAccountType userAccountType = targetUserType.getUserAccountType();
-
-        return switch (userAccountType) {
-            case STUDENT -> userAccountType.STUDENT_PERMISSION_ROLE;
-            case DRIVER -> userAccountType.DRIVER_PERMISSION_ROLE;
-            case ADMINISTRATOR -> userAccountType.ADMINISTRATOR_PERMISSION_ROLE;
-            case PLATFORM_ADMINISTRATOR -> userAccountType.PLATFORM_ADMINISTRATOR_PERMISSION_ROLE;
-            case RESPONSIBLE_ADULT -> userAccountType.RESPONSIBLE_ADULT_PERMISSION_ROLE;
-            case UNASSIGNED -> throw new IllegalArgumentException("UNASSIGNED não possui uma permissão no sistema");
-        };
     }
 
 }

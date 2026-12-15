@@ -40,6 +40,7 @@ public class DriverService {
     private final CustomerRepository customerRepository;
     private final TravelRepository travelRepository;
 
+    private final UserAccountService userAccountService;
     private final CnhService cnhService;
 
     private final PasswordEncoder passwordEncoder;
@@ -47,11 +48,12 @@ public class DriverService {
     private final DriverResponseMapper driverResponseMapper;
     private final DriverRequestMapper driverRequestMapper;
 
-    public DriverService(DriverRepository driverRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, TravelRepository travelRepository, CnhService cnhService, PasswordEncoder passwordEncoder, DriverResponseMapper driverResponseMapper, DriverRequestMapper driverRequestMapper) {
+    public DriverService(DriverRepository driverRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, TravelRepository travelRepository, CustomerTimeService customerTimeService, UserAccountService userAccountService, CnhService cnhService, PasswordEncoder passwordEncoder, DriverResponseMapper driverResponseMapper, DriverRequestMapper driverRequestMapper) {
         this.driverRepository = driverRepository;
         this.userAccountRepository = userAccountRepository;
         this.customerRepository = customerRepository;
         this.travelRepository = travelRepository;
+        this.userAccountService = userAccountService;
         this.cnhService = cnhService;
         this.passwordEncoder = passwordEncoder;
         this.driverResponseMapper = driverResponseMapper;
@@ -234,7 +236,7 @@ public class DriverService {
         driverRequestMapper.driverUpdateFromDTO(driverUpdateDTO, driverLogged);
 
         if (driverUpdateDTO.password() != null && !driverUpdateDTO.password().isBlank()) {
-            userAccount.setPassword(passwordEncoder.encode(driverUpdateDTO.password()));
+            userAccountService.changePassword(userAccount, passwordEncoder.encode(driverUpdateDTO.password()));
         }
 
         Driver savedDriver = driverRepository.save(driverLogged);

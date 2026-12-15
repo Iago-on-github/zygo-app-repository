@@ -53,6 +53,7 @@ public class StudentService {
     private final StudentEnrollmentRepository studentEnrollmentRepository;
     private final CustomerRepository customerRepository;
 
+    private final UserAccountService userAccountService;
     private final CustomerTimeService customerTimeService;
     private final PasswordEncoder passwordEncoder;
 
@@ -61,12 +62,13 @@ public class StudentService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public StudentService(StudentRepository studentRepository, PermissionsRepository permissionsRepository, InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, ResponsibleAdultRepository responsibleAdultRepository, InstitutionRepository institutionRepository, PasswordEncoder passwordEncoder, StudentResponseMapper studentResponseMapper, StudentRequestMapper studentRequestMapper, InstitutionResponseMapper institutionResponseMapper, InstitutionCourseRepository institutionCourseRepository, StudentEnrollmentRepository studentEnrollmentRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService, ApplicationEventPublisher eventPublisher) {
+    public StudentService(StudentRepository studentRepository, PermissionsRepository permissionsRepository, InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, ResponsibleAdultRepository responsibleAdultRepository, InstitutionRepository institutionRepository, UserAccountService userAccountService, PasswordEncoder passwordEncoder, StudentResponseMapper studentResponseMapper, StudentRequestMapper studentRequestMapper, InstitutionResponseMapper institutionResponseMapper, InstitutionCourseRepository institutionCourseRepository, StudentEnrollmentRepository studentEnrollmentRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService, ApplicationEventPublisher eventPublisher) {
         this.studentRepository = studentRepository;
         this.invitationRepository = invitationRepository;
         this.userAccountRepository = userAccountRepository;
         this.responsibleAdultRepository = responsibleAdultRepository;
         this.institutionRepository = institutionRepository;
+        this.userAccountService = userAccountService;
         this.passwordEncoder = passwordEncoder;
         this.studentResponseMapper = studentResponseMapper;
         this.studentRequestMapper = studentRequestMapper;
@@ -323,7 +325,7 @@ public class StudentService {
 
         // senha atualiza manualmente por conta do encrypt
         if (studentUpdateDTO.password() != null && !studentUpdateDTO.password().isBlank()) {
-            userAccount.setPassword(passwordEncoder.encode(studentUpdateDTO.password()));
+            userAccountService.changePassword(userAccount, passwordEncoder.encode(studentUpdateDTO.password()));
         }
         
         Student savedStudent = studentRepository.save(studentEntity);

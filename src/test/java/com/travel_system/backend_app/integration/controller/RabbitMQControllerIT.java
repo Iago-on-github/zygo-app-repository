@@ -1,9 +1,7 @@
 package com.travel_system.backend_app.integration.controller;
 
-import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.integration.IntegrationTestBase;
-import com.travel_system.backend_app.model.*;
-import com.travel_system.backend_app.model.enums.*;
 import com.travel_system.backend_app.repository.*;
 import com.travel_system.backend_app.service.TravelService;
 import org.junit.jupiter.api.*;
@@ -15,12 +13,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.util.*;
 import java.util.stream.Stream;
 
-import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -29,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class RabbitMQControllerIT extends IntegrationTestBase {
 
     @MockitoBean
-    private TokenConfig tokenConfig;
+    private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
     private UserAccountRepository userAccountRepository;

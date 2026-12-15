@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.service;
 
-import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.model.enums.TokenRevokedReason;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.events.send_emails.EmailVerificationRequestedEvent;
 import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.model.EmailVerificationToken;
@@ -11,8 +12,11 @@ import com.travel_system.backend_app.model.enums.BusinessErrorCode;
 import com.travel_system.backend_app.model.enums.Channel;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.EmailVerificationTokenRepository;
+import com.travel_system.backend_app.repository.PermissionsRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import com.travel_system.backend_app.resolvers.UserProfileResolver;
+import com.travel_system.backend_app.security.dto.IssuedTokens;
+import com.travel_system.backend_app.security.dto.RefreshTokenClaims;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +34,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,26 +46,30 @@ public class AuthService {
 
     private final UserAccountRepository userAccountRepository;
     private final EmailVerificationTokenRepository emailVerificationTokenRepository;
+    private final PermissionsRepository permissionsRepository;
 
     private final PasswordEncoder passwordEncoder;
 
+    private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
     private final UserProfileResolver userProfileResolver;
     private final AuthenticationManager authenticationManager;
-    private final TokenConfig tokenConfig;
+    private final JwtTokenProvider jwtTokenProvider;
     private final UserActivityService userActivityService;
     private final PasswordRecoveryService passwordRecoveryService;
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PasswordEncoder passwordEncoder, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, TokenConfig tokenConfig, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
+    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PermissionsRepository permissionsRepository, PasswordEncoder passwordEncoder, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.emailVerificationTokenRepository = emailVerificationTokenRepository;
+        this.permissionsRepository = permissionsRepository;
         this.passwordEncoder = passwordEncoder;
+        this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
         this.userProfileResolver = userProfileResolver;
         this.authenticationManager = authenticationManager;
-        this.tokenConfig = tokenConfig;
+        this.jwtTokenProvider = jwtTokenProvider;
         this.userActivityService = userActivityService;
         this.passwordRecoveryService = passwordRecoveryService;
         this.eventPublisher = eventPublisher;
@@ -87,7 +96,11 @@ public class AuthService {
         try {
             userAccountRepository.saveAndFlush(userAccount);
         } catch (DataIntegrityViolationException e) {
-            throw new DataIntegrityViolationException("erro durante a criação de conta: ", e);
+            /*
+            * cai no catch apenas se for em concorrência e o banco barra pela constraint de unique email
+            * ademais, são dados novos os restantes
+            * */
+            throw new DuplicateResourceException("Esse email já existe no sistema");
         }
 
         // envia email de verificação
@@ -182,40 +195,52 @@ public class AuthService {
         // realiza o registro de atividade
         userActivityService.recordActivity(userAccount.getId());
 
-        // retorna o token
-        return tokenConfig.createAccessToken(userAccount.getId(), email, roles, customerId, userAccount.getUserAccountType());
+        RefreshTokenService.RefreshSession refreshSession = refreshTokenService.startSession(userAccount.getId());
+
+        IssuedTokens issuedTokens = jwtTokenProvider.issueTokens(userAccount.getId(), roles, customerId, refreshSession);
+
+        return new LoginResponseDTO(userAccount.getEmail(), true, issuedTokens.issuedAt(), issuedTokens.accessExpiresAt(), issuedTokens.accessToken(), issuedTokens.refreshToken());
     }
 
-    @Transactional(readOnly = true)
-    public RefreshTokenResponseDTO refreshToken(String refreshToken, UUID customerId) {
+    @Transactional(noRollbackFor = RefreshTokenReuseDetectedException.class)
+    public RefreshTokenResponseDTO refreshToken(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new BadCredentialsException("Token de refresh não fornecido.");
         }
 
-        String email = tokenConfig.getSubjectFromToken(refreshToken);
-
-        UserAccount userAccount = userAccountRepository.findUserByEmail(email);
-
-        if (userAccount == null) {
-            throw new InvalidRefreshTokenException("UserAccount não encontrado");
+        if (refreshToken.startsWith("Bearer ")) {
+            refreshToken = refreshToken.substring("Bearer ".length());
         }
 
-        Instant passwordChanged = userAccount.getPasswordChanged();
-        Instant issuedAt = tokenConfig.getIssuedAtAsInstant(refreshToken);
+        RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(refreshToken);
 
-        if (issuedAt == null) {
-            throw new InvalidRefreshTokenException("A sessão expirou ou foi encerrada. Realize login novamente para continuar");
+        IssuedTokens issuedTokens = rotateAndIssueTokens(refreshTokenClaims);
+
+        return new RefreshTokenResponseDTO(issuedTokens.accessToken(), issuedTokens.refreshToken(), issuedTokens.accessExpiresAt());
+    }
+
+    /*
+    * realiza o logout do usuário atualmente logado
+    * atua sob o refreshtoken, para garantir que o user seja corretamente deslogado com base no maior tempo
+    * de acesso q ele pode ter (provido do refreshToken)
+    * */
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            // se falhar retorna sem erro, garantido a idempotencia
+            return;
         }
 
-        // se o token pertencer a uma sessão anterior à troca de senha ele é encerrado
-        if (passwordChanged != null && issuedAt.isBefore(passwordChanged)) {
-            throw new InvalidRefreshTokenException("A sessão expirou ou foi encerrada. Realize login novamente para continuar");
+        try {
+            RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(refreshToken);
+
+            // log para auditoria
+            log.info("[logout] - logout para o user: {}, e a session: {} ", refreshTokenClaims.userAccountId(), refreshTokenClaims.sessionId());
+
+            refreshTokenService.revokeFamily(refreshTokenClaims.sessionId(), TokenRevokedReason.LOGOUT);
+        } catch (InvalidJwtAuthenticationToken e) {
+            log.debug("[logout] - Caiu no catch, sem session a ser encerrada");
+            // se falhar retorna sem erro, garantido a idempotencia
         }
-
-        // verifica se a conta não está anonimizada
-        isAnonymizedAccount(userAccount);
-
-        return tokenConfig.refreshToken(refreshToken, userAccount.getUserAccountType());
     }
 
     public String passwordRecoveryRequest(PasswordRecoveryRequestDTO dto) {
@@ -247,27 +272,37 @@ public class AuthService {
     }
 
     // realiza a troca efetiva da senha do usuário com token de redefinição
-    // invalida todas as sessões do da conta
-    public AuthTokens passwordRecoveryReset(PasswordRecoveryResetDTO dto) {
+    // invalida todas as sessões do da conta, o user precisa realizar login novamente com os novos dados
+    public void passwordRecoveryReset(PasswordRecoveryResetDTO dto) {
         // valida a senha
         if (!dto.newPassword().equals(dto.confirmPassword())) {
             throw new BusinessRuleException(BusinessErrorCode.PASSWORDS_MISMATCH, Map.of());
         }
 
         // validação do token: read, confirm e delete
-        UserAccount userAccount = passwordRecoveryService.reset(dto);
+        passwordRecoveryService.reset(dto);
+    }
+
+    private IssuedTokens rotateAndIssueTokens(RefreshTokenClaims refreshTokenClaims) {
+        UserAccount userAccount = userAccountRepository.findById(refreshTokenClaims.userAccountId())
+                .orElseThrow(() -> new InvalidRefreshTokenException("User não encontrado"));
+
+        // verifica se a conta não está anonimizada
+        isAnonymizedAccount(userAccount);
 
         /*
          * service realiza a validação de quem exatamente está realizando o login e recupera o customerId dela
          * */
         UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
 
+        // extrai as ROLES
         List<String> roles = userAccount.getPermissions().stream()
                 .map(Permissions::getDescription).toList();
 
-        LoginResponseDTO tokens = tokenConfig.createAccessToken(userAccount.getId(), userAccount.getEmail(), roles, customerId, userAccount.getUserAccountType());
+        RefreshTokenService.RefreshSession rotate = refreshTokenService.rotate(refreshTokenClaims.jti(), refreshTokenClaims.sessionId(), refreshTokenClaims.userAccountId());
 
-        return new AuthTokens(tokens.accessToken(), tokens.refreshToken());
+
+        return jwtTokenProvider.issueTokens(userAccount.getId(), roles, customerId, rotate);
     }
 
     private void sendVerificationEmail(UserAccount userAccount) {
@@ -301,15 +336,20 @@ public class AuthService {
     }
     
     private String normalizeEmail(String email) {
-        return email == null ? null : email.trim().toLowerCase();
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    // remove caracteres não numéricos e adiciona o prefixo +
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
     private String normalizeTelephone(String telephone) {
         if (telephone == null || telephone.isBlank()) return null;
 
         String digits = telephone.replaceAll("\\D", "");
 
-        return "+" + digits;
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 }

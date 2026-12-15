@@ -45,6 +45,7 @@ public class AccountAnonymizationService {
 
     private final UserAccountAuditing auditing;
 
+    private final RefreshTokenService refreshTokenService;
     private final RegistrationDataCleanupService registrationDataCleanupService;
     private final HealthDataCleanupService healthDataCleanupService;
     private final CustomerTimeService customerTimeService;
@@ -52,7 +53,7 @@ public class AccountAnonymizationService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AccountAnonymizationService(UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, StudentRepository studentRepository, DriverRepository driverRepository, CnhRepository cnhRepository, ResponsibleAdultRepository responsibleAdultRepository, PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository, StudentRouteStopAssignmentRepository studentRouteStopAssignmentRepository, RestrictionSubjectResolver restrictionSubjectResolver, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, UserProfilePictureService userProfilePictureService, PasswordEncoder passwordEncoder, UserAccountAuditing auditing, CustomerTimeService customerTimeService, UserProfilePictureService userProfilePictureService1, ApplicationEventPublisher eventPublisher) {
+    public AccountAnonymizationService(UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, StudentRepository studentRepository, DriverRepository driverRepository, CnhRepository cnhRepository, ResponsibleAdultRepository responsibleAdultRepository, PushNotificationDeviceTokenRepository pushNotificationDeviceTokenRepository, StudentRouteStopAssignmentRepository studentRouteStopAssignmentRepository, RestrictionSubjectResolver restrictionSubjectResolver, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, UserProfilePictureService userProfilePictureService, PasswordEncoder passwordEncoder, UserAccountAuditing auditing, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfilePictureService userProfilePictureService1, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.administratorRepository = administratorRepository;
         this.studentRepository = studentRepository;
@@ -65,6 +66,7 @@ public class AccountAnonymizationService {
         this.healthDataCleanupService = healthDataCleanupService;
         this.passwordEncoder = passwordEncoder;
         this.auditing = auditing;
+        this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
         this.userProfilePictureService = userProfilePictureService1;
         this.eventPublisher = eventPublisher;
@@ -85,6 +87,8 @@ public class AccountAnonymizationService {
         account.setAnonymizedAt(now);
         account.setPassword(generateRandomEncodedToken());
         pushNotificationDeviceTokenRepository.deleteAllByUserAccountId(account.getId());
+
+        refreshTokenService.revokeAllForUser(account.getId(), TokenRevokedReason.ACCOUNT_ANONYMIZED);
 
         String profilePictureKey = userProfilePictureService.generateProfilePictureKey(account);
 

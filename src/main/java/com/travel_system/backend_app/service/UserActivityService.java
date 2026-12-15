@@ -27,7 +27,14 @@ public class UserActivityService {
     private final AccountReactivationService reactivationService;
     private final CustomerTimeService customerTimeService;
 
+    private static final Duration FIVE_MINUTES = Duration.ofMinutes(5);
+
     private final Cache<UUID, Boolean> recentlyActivity = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofHours(1))
+            .maximumSize(100_000)
+            .build();
+
+    private final Cache<UUID, Instant> lastActivityRegisteredByUser = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofHours(1))
             .maximumSize(100_000)
             .build();
@@ -51,6 +58,12 @@ public class UserActivityService {
 
         // se user presente n faz nada
         if (Boolean.TRUE.equals(isPreset)) {
+            return;
+        }
+
+        boolean thresholdPassed = isThresholdPassed(userAccountId);
+
+        if (!thresholdPassed) {
             return;
         }
 
@@ -78,5 +91,27 @@ public class UserActivityService {
             log.warn("[recordActivity] - Ocorreu um erro durante o registro de atividade do usuário {}", userAccountId, e);
         }
 
+    }
+
+    /*
+    * responsável por controlar o tempo em que os registros são armazenados no caffeine para cada usuário
+    * */
+    private boolean isThresholdPassed(UUID userAccountId) {
+        Instant lastRegisterAt = lastActivityRegisteredByUser.getIfPresent(userAccountId);
+        Instant now = Instant.now();
+
+        // nada: grava e permite
+        if (lastRegisterAt == null) {
+            lastActivityRegisteredByUser.put(userAccountId, now);
+            return true;
+        }
+
+        // último registro há mais de 5 minutos: grava e permite
+        if (lastRegisterAt.plus(FIVE_MINUTES).isBefore(now)) {
+            lastActivityRegisteredByUser.put(userAccountId, now);
+            return true;
+        }
+
+        return false;
     }
 }

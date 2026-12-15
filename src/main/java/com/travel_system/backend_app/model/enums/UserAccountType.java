@@ -5,16 +5,20 @@ package com.travel_system.backend_app.model.enums;
 * */
 
 public enum UserAccountType {
-    STUDENT,
-    DRIVER,
-    ADMINISTRATOR,
-    PLATFORM_ADMINISTRATOR,
-    RESPONSIBLE_ADULT,
-    UNASSIGNED; // usuário global sem tenant (estado padrão assim que criado a conta)
+    STUDENT("ROLE_USER"),
+    DRIVER("ROLE_DRIVER"),
+    ADMINISTRATOR("ROLE_ADMIN"),
+    PLATFORM_ADMINISTRATOR("ROLE_PLATFORM_ADMIN"),
+    RESPONSIBLE_ADULT("ROLE_RESPONSIBLE_ADULT"),
+    UNASSIGNED ("ROLE_UNASSIGNED");
 
-    public final String STUDENT_PERMISSION_ROLE = "ROLE_USER";
-    public final String DRIVER_PERMISSION_ROLE = "ROLE_DRIVER";
-    public final String ADMINISTRATOR_PERMISSION_ROLE = "ROLE_ADMIN";
-    public final String PLATFORM_ADMINISTRATOR_PERMISSION_ROLE = "ROLE_PLATFORM_ADMIN";
-    public final String RESPONSIBLE_ADULT_PERMISSION_ROLE = "ROLE_RESPONSIBLE_ADULT";
+    private final String role;
+
+    UserAccountType(String role) {
+        this.role = role;
+    }
+
+    public String getRole() {
+        return role;
+    }
 }

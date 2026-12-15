@@ -3,7 +3,7 @@ package com.travel_system.backend_app.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.config.constants.GlobalAppConstants;
 import com.travel_system.backend_app.events.ClearRestrictionCacheEvent;
 import com.travel_system.backend_app.events.invitations.InvitationDeclinedEvent;
@@ -28,6 +28,7 @@ import com.travel_system.backend_app.repository.AdministratorRepository;
 import com.travel_system.backend_app.repository.CustomerRepository;
 import com.travel_system.backend_app.repository.InvitationRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
+import com.travel_system.backend_app.security.dto.IssuedTokens;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,10 +56,11 @@ public class InvitationService {
     private final AdministratorRepository administratorRepository;
     private final CustomerRepository customerRepository;
 
+    private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
     private final InstitutionService institutionService;
     private final PermissionsService permissionsService;
-    private final TokenConfig tokenConfig;
+    private final JwtTokenProvider jwtTokenProvider;
 
     private final InvitationResponseMapper invitationResponseMapper;
 
@@ -66,15 +68,16 @@ public class InvitationService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public InvitationService(InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, CustomerRepository customerRepository, CustomerTimeService customerTimeService, InstitutionService institutionService, PermissionsService permissionsService, TokenConfig tokenConfig, InvitationResponseMapper invitationResponseMapper, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
+    public InvitationService(InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, CustomerRepository customerRepository, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, InstitutionService institutionService, PermissionsService permissionsService, JwtTokenProvider jwtTokenProvider, InvitationResponseMapper invitationResponseMapper, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
         this.invitationRepository = invitationRepository;
         this.userAccountRepository = userAccountRepository;
         this.administratorRepository = administratorRepository;
         this.customerRepository = customerRepository;
+        this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
         this.institutionService = institutionService;
         this.permissionsService = permissionsService;
-        this.tokenConfig = tokenConfig;
+        this.jwtTokenProvider = jwtTokenProvider;
         this.invitationResponseMapper = invitationResponseMapper;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
@@ -263,7 +266,7 @@ public class InvitationService {
 
         // atualiza a conta: seta permissões e papel
         userAccount.setUserAccountType(expectedType.getUserAccountType());
-        permissionsService.assignPermissions(userAccount, expectedType);
+        permissionsService.assignPermissions(userAccount, expectedType.getUserAccountType());
 
         // aceita o convite
         invitation.accept(now);
@@ -273,7 +276,16 @@ public class InvitationService {
                 .map(Customer::getName)
                 .orElse(null);
 
-        AuthTokens authTokens = tokenConfig.generateBothTokens(userAccount, invitation.getCustomerId());
+        /*
+        * gera os tokens com uma session nova, contendo o novo customer ID
+        * */
+        List<String> roles = userAccount.getPermissions().stream()
+                .map(Permissions::getDescription).toList();
+
+        RefreshTokenService.RefreshSession refreshSession = refreshTokenService.startSession(userAccount.getId());
+        IssuedTokens issuedTokens = jwtTokenProvider.issueTokens(userAccount.getId(), roles, invitation.getCustomerId(), refreshSession);
+
+        AuthTokens authTokens = new AuthTokens(issuedTokens.accessToken(), issuedTokens.refreshToken());
 
         // realiza o cancelamento dos demais convites pendentes p/ o usuário
         invitationRepository.cancelOtherPendingInvitations(userAccount.getId(), invitation.getId(), now);

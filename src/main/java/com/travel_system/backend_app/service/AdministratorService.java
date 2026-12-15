@@ -26,6 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,18 +42,20 @@ public class AdministratorService {
     private final UserAccountRepository userAccountRepository;
     private final CustomerRepository customerRepository;
 
-    private final AccountDeletionService accountDeletionService;
+    private final UserAccountService userAccountService;
+    private final CustomerTimeService customerTimeService;
 
     private final AdministratorRequestMapper administratorRequestMapper;
     private final AdministratorResponseMapper administratorResponseMapper;
 
     private final PasswordEncoder passwordEncoder;
 
-    public AdministratorService(AdministratorRepository administratorRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, AccountDeletionService accountDeletionService, AdministratorRequestMapper administratorRequestMapper, AdministratorResponseMapper administratorResponseMapper, PasswordEncoder passwordEncoder) {
+    public AdministratorService(AdministratorRepository administratorRepository, UserAccountRepository userAccountRepository, CustomerRepository customerRepository, AccountDeletionService accountDeletionService, UserAccountService userAccountService, CustomerTimeService customerTimeService, AdministratorRequestMapper administratorRequestMapper, AdministratorResponseMapper administratorResponseMapper, PasswordEncoder passwordEncoder) {
         this.administratorRepository = administratorRepository;
         this.userAccountRepository = userAccountRepository;
         this.customerRepository = customerRepository;
-        this.accountDeletionService = accountDeletionService;
+        this.userAccountService = userAccountService;
+        this.customerTimeService = customerTimeService;
         this.administratorRequestMapper = administratorRequestMapper;
         this.administratorResponseMapper = administratorResponseMapper;
         this.passwordEncoder = passwordEncoder;
@@ -174,7 +177,7 @@ public class AdministratorService {
         }
 
         if (admRequestDTO.password() != null && !admRequestDTO.password().isBlank()) {
-            userAccount.setPassword(passwordEncoder.encode(admRequestDTO.password()));
+            userAccountService.changePassword(userAccount, passwordEncoder.encode(admRequestDTO.password()));
         }
 
         Administrator savedAdmin = administratorRepository.save(loggedAdm);

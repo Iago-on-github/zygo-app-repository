@@ -1,8 +1,10 @@
 package com.travel_system.backend_app.config;
 
 import com.travel_system.backend_app.repository.CustomerRepository;
+import com.travel_system.backend_app.repository.RefreshTokenRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import com.travel_system.backend_app.security.JwtAuthenticationFilter;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.security.UserActivityFilter;
 import com.travel_system.backend_app.service.UserActivityService;
 import com.travel_system.backend_app.resolvers.UserProfileResolver;
@@ -22,6 +24,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration
 @EnableWebSecurity
@@ -29,12 +32,12 @@ public class SecurityConfig {
 
     private final CorsSourceConfig corsSourceConfig;
 
-    private final TokenConfig tokenConfig;
+    private final JwtTokenProvider jwtTokenProvider;
     private final UserActivityService userActivityService;
 
-    public SecurityConfig(CorsSourceConfig corsSourceConfig, TokenConfig tokenConfig, UserActivityService userActivityService) {
+    public SecurityConfig(CorsSourceConfig corsSourceConfig, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService) {
         this.corsSourceConfig = corsSourceConfig;
-        this.tokenConfig = tokenConfig;
+        this.jwtTokenProvider = jwtTokenProvider;
         this.userActivityService = userActivityService;
     }
 
@@ -45,8 +48,8 @@ public class SecurityConfig {
     final String ROLE_RESPONSIBLE_ADULT = "RESPONSIBLE_ADULT";
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter(TokenConfig tokenConfig, UserProfileResolver userProfileResolver, CustomerRepository customerRepository, UserAccountRepository userAccountRepository) {
-        return new JwtAuthenticationFilter(tokenConfig, userProfileResolver, customerRepository, userAccountRepository);
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserProfileResolver userProfileResolver, CustomerRepository customerRepository, UserAccountRepository userAccountRepository, RefreshTokenRepository refreshTokenRepository, HandlerExceptionResolver handlerExceptionResolver) {
+        return new JwtAuthenticationFilter(jwtTokenProvider, userProfileResolver, refreshTokenRepository, customerRepository, userAccountRepository, handlerExceptionResolver);
     }
 
     @Bean
@@ -90,7 +93,7 @@ public class SecurityConfig {
 
                 // registro de atividade
                 // nao roda na rota de refresh e nem nas rotas do rabbitmq
-                .addFilterAfter(new UserActivityFilter(tokenConfig, userActivityService), JwtAuthenticationFilter.class);
+                .addFilterAfter(new UserActivityFilter(userActivityService), JwtAuthenticationFilter.class);
 
         return http.build();
     }

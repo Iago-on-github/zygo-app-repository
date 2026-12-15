@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.service;
 
-import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.repository.RefreshTokenRepository;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.enums.GeneralStatus;
@@ -8,6 +9,8 @@ import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.DriverRepository;
 import com.travel_system.backend_app.repository.StudentRepository;
 import com.travel_system.backend_app.repository.UserAccountRepository;
+import com.travel_system.backend_app.security.dto.AccessTokenClaims;
+import com.travel_system.backend_app.security.dto.RefreshTokenClaims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,9 +22,10 @@ import java.util.regex.Pattern;
 
 @Service
 public class RabbitMQAuthService {
-    private final TokenConfig tokenConfig;
+    private final JwtTokenProvider jwtTokenProvider;
     private final TravelService travelService;
 
+    private final RefreshTokenRepository refreshTokenRepository;
     private final StudentRepository studentRepository;
     private final DriverRepository driverRepository;
     private final UserAccountRepository userAccountRepository;
@@ -33,9 +37,10 @@ public class RabbitMQAuthService {
 
     private final Logger log = LoggerFactory.getLogger(RabbitMQAuthService.class);
 
-    public RabbitMQAuthService(TokenConfig tokenConfig, TravelService travelService, StudentRepository studentRepository, DriverRepository driverRepository, UserAccountRepository userAccountRepository) {
-        this.tokenConfig = tokenConfig;
+    public RabbitMQAuthService(JwtTokenProvider jwtTokenProvider, TravelService travelService, RefreshTokenRepository refreshTokenRepository, StudentRepository studentRepository, DriverRepository driverRepository, UserAccountRepository userAccountRepository) {
+        this.jwtTokenProvider = jwtTokenProvider;
         this.travelService = travelService;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.studentRepository = studentRepository;
         this.driverRepository = driverRepository;
         this.userAccountRepository = userAccountRepository;
@@ -44,19 +49,22 @@ public class RabbitMQAuthService {
     // rabbitMq authorization - valida token e libera acesso
     public boolean authenticateMessaging(String username, String password) {
         // verifica se é o próprio sistema tentando autenticar
-        if (username.equals(rabbitmq_user) && password.equals(rabbitmq_password)) {
+        if (rabbitmq_user.equals(username) && rabbitmq_password.equals(password)) {
             log.info("[authenticateMessaging] Backend do sistema autorizado com sucesso.");
             return true;
         }
 
         // validação de users (student/driver)
         try {
-            if (!tokenConfig.validateToken(password)) {
+            AccessTokenClaims accessTokenClaims = jwtTokenProvider.decodeAccess(password);
+
+            // valida session ativa
+            boolean isSessionActive = refreshTokenRepository.existsByFamilyIdAndRevokedAtIsNull(accessTokenClaims.sessionId());
+
+            if (!isSessionActive) {
                 log.warn("[authenticateMessaging] Token inválido para o usuário.");
                 return false;
             }
-
-            String subjectFromToken = tokenConfig.getSubjectFromToken(password);
 
             UUID idFromToken;
             try {
@@ -66,15 +74,16 @@ public class RabbitMQAuthService {
                 return false;
             }
 
-            // recupera o CustomerID do token e injeta na Thread atual
-            UUID customerIdFromToken = tokenConfig.getCustomerIdFromToken(password);
-            if (customerIdFromToken != null) {
-                TenantContext.setCurrentTenant(customerIdFromToken);
-            }
+            UserAccount user = userAccountRepository.findById(accessTokenClaims.userAccountId())
+                    .orElse(null);
 
-            UserAccount user = userAccountRepository.findUserByEmail(subjectFromToken);
             if (user == null) {
                 log.warn("[authenticateMessaging] ID divergente do Token ou usuário inativo.");
+                return false;
+            }
+
+            if (user.getAnonymizedAt() != null) {
+                log.warn("[authenticateMessaging] usuário anonimizado no sistema.");
                 return false;
             }
 
@@ -87,7 +96,7 @@ public class RabbitMQAuthService {
             }
 
             // verifica se o estudante ou motorista existe e está ativo no sistema
-            boolean isValidUser = isValidAndActiveUser(idFromToken, userAccountType);
+            boolean isValidUser = isValidAndActiveUser(idFromToken, accessTokenClaims, userAccountType);
 
             if (!isValidUser) {
                 log.warn("[authenticateMessaging] Usuário não encontrado, ID divergente ou status inativo.");
@@ -100,14 +109,12 @@ public class RabbitMQAuthService {
         } catch (Exception e) {
             log.error("[authenticateMessaging] Erro ao processar autenticação de mensageria: {}", e.getMessage());
             return false;
-        } finally {
-            TenantContext.removeCurrentTenant();
         }
     }
 
     public boolean authenticateVHost(String usernameId, String vhost, String ip) {
-        if (vhost.equals("/")) {
-            log.info("acesso ao vHost permitido ao ip: {}", ip);
+        if ("/".equals(vhost)) {
+            log.debug("acesso ao vHost permitido ao ip: {}", ip);
             return true;
         }
 
@@ -180,15 +187,14 @@ public class RabbitMQAuthService {
                     "[/.]location$"
     );
 
-    private boolean isValidAndActiveUser(UUID idFromToken, UserAccountType userAccountType) {
+    private boolean isValidAndActiveUser(UUID profileId, AccessTokenClaims claims, UserAccountType userAccountType) {
         if (userAccountType == UserAccountType.STUDENT) {
-            return studentRepository.findById(idFromToken)
-                    .map(student -> student.getStatus() == GeneralStatus.ACTIVE).orElse(false);
+            return studentRepository.existsByIdAndUserAccountIdAndStatus(profileId, claims.userAccountId(), GeneralStatus.ACTIVE);
 
         } else if (userAccountType == UserAccountType.DRIVER) {
-            return driverRepository.findById(idFromToken)
-                    .map(driver -> driver.getStatus() == GeneralStatus.ACTIVE).orElse(false);
+            return driverRepository.existsByIdAndUserAccountIdAndStatus(profileId, claims.userAccountId(), GeneralStatus.ACTIVE);
         }
+
         return false;
     }
 }

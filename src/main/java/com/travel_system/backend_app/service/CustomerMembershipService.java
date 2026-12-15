@@ -1,6 +1,9 @@
 package com.travel_system.backend_app.service;
 
-import com.travel_system.backend_app.config.TokenConfig;
+import com.travel_system.backend_app.exceptions.PermissionNotFoundException;
+import com.travel_system.backend_app.model.Permissions;
+import com.travel_system.backend_app.repository.PermissionsRepository;
+import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.exceptions.DomainValidationException;
 import com.travel_system.backend_app.interfaces.LeaveCustomerStrategy;
 import com.travel_system.backend_app.model.UserAccount;
@@ -8,14 +11,12 @@ import com.travel_system.backend_app.model.dtos.security.AuthTokens;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.UserAccountRepository;
+import com.travel_system.backend_app.security.dto.IssuedTokens;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.token.TokenService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-
-import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.getAuthenticatedUserEmail;
 
 @Service
 public class CustomerMembershipService {
@@ -24,13 +25,17 @@ public class CustomerMembershipService {
 
     private final UserAccountRepository userAccountRepository;
 
-    private final TokenConfig tokenConfig;
+    private final PermissionsService permissionsService;
+    private final RefreshTokenService refreshTokenService;
+    private final JwtTokenProvider jwtTokenProvider;
     private final SetupAuthenticationService setupAuthenticationService;
 
-    public CustomerMembershipService(List<LeaveCustomerStrategy> strategies, UserAccountRepository userAccountRepository, TokenConfig tokenConfig, SetupAuthenticationService setupAuthenticationService) {
+    public CustomerMembershipService(List<LeaveCustomerStrategy> strategies, UserAccountRepository userAccountRepository, PermissionsService permissionsService, RefreshTokenService refreshTokenService, JwtTokenProvider jwtTokenProvider, SetupAuthenticationService setupAuthenticationService) {
         this.strategies = strategies;
         this.userAccountRepository = userAccountRepository;
-        this.tokenConfig = tokenConfig;
+        this.permissionsService = permissionsService;
+        this.refreshTokenService = refreshTokenService;
+        this.jwtTokenProvider = jwtTokenProvider;
         this.setupAuthenticationService = setupAuthenticationService;
     }
 
@@ -54,12 +59,17 @@ public class CustomerMembershipService {
         // realiza a remoção dos dados do driver preservando nome e alguns outros p/ histórico
         strategy.unlinkFromCustomer(userAccount);
 
+        permissionsService.assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+
         userAccount.setUserAccountType(UserAccountType.UNASSIGNED);
-        userAccount.getPermissions().clear();
 
-        // VALIADR REMOVER O CUSTOMER AQUI TBM
+        List<String> roles = userAccount.getPermissions().stream()
+                .map(Permissions::getDescription).toList();
 
-        // gera novamente os tokens com base nas novas permissões (sem customerId)
-        return tokenConfig.generateBothTokens(userAccount, null);
+        // gera nova session e derruba a atual (que carrega o customerId antigo) e emite tokens sem customer
+        RefreshTokenService.RefreshSession session = refreshTokenService.startSession(userAccount.getId());
+        IssuedTokens tokens = jwtTokenProvider.issueTokens(userAccount.getId(), roles, null, session);
+
+        return new AuthTokens(tokens.accessToken(), tokens.refreshToken());
     }
 }
