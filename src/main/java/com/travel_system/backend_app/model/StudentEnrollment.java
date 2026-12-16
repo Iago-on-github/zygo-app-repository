@@ -23,7 +23,7 @@ public class StudentEnrollment extends BaseTenantEntity {
     @JoinColumn(name = "student_id", nullable = false)
     private Student student;
 
-    @Column(length = 100, nullable = false)
+    @Column(length = 100)
     private String poolOfEnrollment;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

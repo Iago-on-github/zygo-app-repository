@@ -203,7 +203,11 @@ public class StudentService {
         * para o estudante menor de idade
         * */
 
-        LocalDate today = today();
+        System.out.println("customerId: " + customerId);
+
+        LocalDate today = customerTimeService.today(customerId);
+
+        System.out.println("passou do today no createForExistingAccount");
 
         int studentAge = Period.between(student.getBirthdate(), today).getYears();
 
@@ -317,6 +321,18 @@ public class StudentService {
                 }
 
                 studentEntity.setTelephone(normalizeTelephone);
+            }
+        }
+
+        // verifica se cpf já existe
+        String normalizeCpf = normalizeCpfField(studentUpdateDTO.cpf());
+        if (normalizeCpf != null && !normalizeCpf.isBlank()) {
+            if (!normalizeCpf.equals(studentEntity.getCpf())) {
+                if (studentRepository.existsByCpfIgnoringTenant(normalizeCpf)) {
+                    throw new DuplicateResourceException("O CPF informado já está vinculado a outra conta.");
+                }
+
+                studentEntity.setCpf(normalizeCpf);
             }
         }
 

@@ -2,7 +2,7 @@ package com.travel_system.backend_app.exceptions.standardError;
 
 import com.travel_system.backend_app.model.enums.BusinessErrorCode;
 
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.Map;
 
 public class BusinessRuleError extends StandardError {
@@ -10,7 +10,7 @@ public class BusinessRuleError extends StandardError {
     private BusinessErrorCode errorCode;
     private Map<String, Object> details;
 
-    public BusinessRuleError(LocalDate timeStamp, int status, String error, String path, BusinessErrorCode errorCode, Map<String, Object> details) {
+    public BusinessRuleError(Instant timeStamp, int status, String error, String path, BusinessErrorCode errorCode, Map<String, Object> details) {
         super(timeStamp, status, error, path);
         this.errorCode = errorCode;
         this.details = details;

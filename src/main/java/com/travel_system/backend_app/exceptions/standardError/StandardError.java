@@ -1,25 +1,25 @@
 package com.travel_system.backend_app.exceptions.standardError;
 
-import java.time.LocalDate;
+import java.time.Instant;
 
 public class StandardError {
-    private LocalDate timeStamp;
+    private Instant timeStamp;
     private int status;
     private String error;
     private String path;
 
-    public StandardError(LocalDate timeStamp, int status, String error, String path) {
+    public StandardError(Instant timeStamp, int status, String error, String path) {
         this.timeStamp = timeStamp;
         this.status = status;
         this.error = error;
         this.path = path;
     }
 
-    public LocalDate getTimeStamp() {
+    public Instant getTimeStamp() {
         return timeStamp;
     }
 
-    public void setTimeStamp(LocalDate timeStamp) {
+    public void setTimeStamp(Instant timeStamp) {
         this.timeStamp = timeStamp;
     }
 

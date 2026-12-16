@@ -32,7 +32,7 @@ public class HealthDocumentReviewController {
     }
 
     @GetMapping("/review-queue")
-    public ResponseEntity<Page<DocumentResponseDTO>> listPendingDocuments(@PageableDefault(value = 15) @SortDefault(direction = Sort.Direction.ASC) Pageable pageable) {
+    public ResponseEntity<Page<DocumentResponseDTO>> listPendingDocuments(@PageableDefault(value = 15) Pageable pageable) {
         return ResponseEntity.ok().body(healthDocumentReviewService.listPendingDocuments(pageable));
     }
 

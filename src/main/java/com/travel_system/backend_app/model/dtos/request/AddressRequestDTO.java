@@ -17,7 +17,7 @@ public record AddressRequestDTO(
         @Size(min = 8, max = 8, message = "O cep deve ter 8 caracteres")
         String cep,
 
-        @Size(min = 5, max = 50, message = "O complemento deve ter entre 5 e 50 caracteres")
+        @Size(min = 2, max = 50, message = "O complemento deve ter entre 5 e 50 caracteres")
         String complement
 ) {
 }

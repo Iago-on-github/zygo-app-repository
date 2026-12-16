@@ -23,7 +23,7 @@ public class Travel extends BaseTenantEntity {
     @ManyToOne
     @JoinColumn(name = "driver_id")
     private Driver driver;
-    @OneToOne(cascade = CascadeType.ALL)
+    @ManyToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "vehicle_id")
     private Vehicle vehicle;
     @OneToMany(mappedBy = "travel")

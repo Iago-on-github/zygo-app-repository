@@ -22,6 +22,10 @@ public interface AdministratorRequestMapper {
     Administrator toEntity(AdministratorProfileDTO profileDTO);
 
     @Mapping(target = "address", source = "addressUpdate")
+    @Mapping(target = "name", source = "name")
+    @Mapping(target = "lastName", source = "lastName")
+    @Mapping(target = "birthdate", source = "birthdate")
+    @Mapping(target = "jobTitle", source = "jobTitle")
     @Mapping(target = "telephone", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void administratorUpdateFromDTO(AdministratorUpdateDTO admUpdateDTO, @MappingTarget Administrator admEntity);
@@ -29,6 +33,8 @@ public interface AdministratorRequestMapper {
     @Mapping(target = "id", ignore = true)
     Address toAddress(AddressRequestDTO dto);
 
+    // atualiza o endereço existente: campos nulos no dto não sobrescrevem os valores atuais
     @Mapping(target = "id", ignore = true)
-    Address toAddressUpdate(AddressUpdateDTO dto);
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateAddressFromDTO(AddressUpdateDTO dto, @MappingTarget Address address);
 }

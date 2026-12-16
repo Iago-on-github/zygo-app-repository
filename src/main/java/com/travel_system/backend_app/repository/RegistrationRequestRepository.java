@@ -78,7 +78,7 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
             Pageable pageable
     );
 
-    @Query("SELECT r FROM RegistrationRequest r WHERE r.transportRegistration IN :activeRegistrationsIds AND r.status IN :openStatuses")
+    @Query("SELECT r FROM RegistrationRequest r WHERE r.transportRegistration.id IN :activeRegistrationsIds AND r.status IN :openStatuses")
     List<RegistrationRequest> findOpenByRegistrationIds(@Param("activeRegistrationsIds") List<UUID> activeRegistrationsIds, @Param("openStatuses") List<RegistrationRequestStatus> openStatuses);
 
     @Query("SELECT r FROM RegistrationRequest r WHERE r.transportRegistration.studentId = :ownerId OR r.transportRegistration.driverId = :ownerId")
@@ -123,14 +123,16 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
         ic.id AS courseId,
         ic.name AS courseName,
         
-        SUM (CASE WHEN i.id IS NOT NULL AND ic.id IS NOT NULL THEN 1 ELSE 0 END) AS total
+        COUNT (DISTINCT r.studentId) AS total
     FROM RegistrationRequest rr
+    JOIN rr.transportRegistration r
     LEFT JOIN InstitutionCourse ic ON ic.id = rr.institutionCourseId
     LEFT JOIN ic.institution i
     WHERE rr.customerId = :customerId
         AND rr.targetTerm.id = :termId
         AND rr.status = :status
         AND rr.type IN :types
+        AND r.studentId IS NOT NULL
     GROUP BY i.id, i.institutionName, ic.id, ic.name
 """)
     List<InstitutionCourseCountView> getInstitutionsAndCoursesGroupedByType(
@@ -145,7 +147,7 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
         JOIN rr.transportRegistration r
         JOIN rr.shifts s
     WHERE r.customerId = :customerId 
-        AND r.customerTerm.id = :termId
+        AND rr.targetTerm.id = :termId
         AND rr.status = :status
         AND rr.type IN :types 
     GROUP BY s
@@ -159,7 +161,7 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
 
     @Query("""
     SELECT i.id AS institutionId, i.institutionName AS institutionName, s AS shifts,
-        COUNT (DISTINCT i.id) AS total
+        COUNT (DISTINCT r.studentId) AS total
     FROM RegistrationRequest rr 
         JOIN rr.transportRegistration r
         JOIN rr.shifts s
@@ -169,6 +171,7 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
         AND rr.targetTerm.id = :termId
         AND rr.status = :status
         AND rr.type IN :types
+        AND r.studentId IS NOT NULL
     GROUP BY i.id, i.institutionName, s
 """)
     List<InstitutionShiftCountView> institutionShiftCount(
@@ -182,6 +185,7 @@ public interface RegistrationRequestRepository extends JpaRepository<Registratio
                 FROM RegistrationRequest rr
                 JOIN rr.transportRegistration r
                 WHERE rr.customerId = :customerId
+                    AND rr.targetTerm.id = :termId
                     AND rr.status = :status
                     AND rr.type IN :types
                     AND r.studentId IS NOT NULL

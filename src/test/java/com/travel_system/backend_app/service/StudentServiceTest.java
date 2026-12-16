@@ -163,6 +163,7 @@ class StudentServiceTest {
                 "39053344705",
                 GeneralStatus.ACTIVE,
                 null,
+                student.getBirthdate(),
                 addressResponseDTO,
                 List.of(enrollmentResponseDTO),
                 null,
@@ -247,6 +248,8 @@ class StudentServiceTest {
 
     @Mock
     private CustomerTimeService customerTimeService;
+    @Mock
+    private UserAccountService userAccountService;
     @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
@@ -1119,7 +1122,7 @@ class StudentServiceTest {
                 when(customerRepository.findById(getCurrentTenant())).thenReturn(Optional.of(customer));
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 when(institutionRepository.findActiveByIdAndCustomerIdIgnoringTenant(any(), eq(getCurrentTenant())))
                         .thenReturn(Optional.of(new Institution()));
@@ -1177,7 +1180,7 @@ class StudentServiceTest {
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
                 when(studentRepository.save(student)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 Student result = studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1212,7 +1215,7 @@ class StudentServiceTest {
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
                 when(studentRepository.save(student)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 Student result = studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1248,7 +1251,7 @@ class StudentServiceTest {
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
                 when(studentRepository.save(student)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1280,7 +1283,7 @@ class StudentServiceTest {
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
                 when(studentRepository.save(student)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 Student result = assertDoesNotThrow(() -> studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO));
 
@@ -1320,7 +1323,7 @@ class StudentServiceTest {
                 when(studentRepository.countStudentsInThisCustomer(getCurrentTenant())).thenReturn(2L);
                 when(customerRepository.findById(getCurrentTenant())).thenReturn(Optional.of(customer));
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
 
                 Student result = studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
@@ -1344,7 +1347,7 @@ class StudentServiceTest {
                 when(customerRepository.findById(getCurrentTenant())).thenReturn(Optional.of(customer));
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 when(institutionRepository.findActiveByIdAndCustomerIdIgnoringTenant(any(), eq(getCurrentTenant())))
                         .thenReturn(Optional.of(new Institution()));
@@ -1399,7 +1402,7 @@ class StudentServiceTest {
                 when(customerRepository.findById(getCurrentTenant())).thenReturn(Optional.of(customer));
                 when(studentRequestMapper.toEntity(studentProfileDTO)).thenReturn(student);
 
-                when(customerTimeService.today()).thenReturn(LocalDate.now());
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(LocalDate.now());
 
                 when(institutionRepository.findActiveByIdAndCustomerIdIgnoringTenant(institutionId, getCurrentTenant()))
                         .thenReturn(Optional.of(new Institution()));
@@ -1457,7 +1460,7 @@ class StudentServiceTest {
                 LocalDate today = LocalDate.of(2026, 12, 8);
 
                 when(customerRepository.findRequireResponsibleForMinorById(getCurrentTenant())).thenReturn(true);
-                when(customerTimeService.today()).thenReturn(today);
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(today);
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1479,7 +1482,7 @@ class StudentServiceTest {
                 student.setBirthdate(bdate);
                 
                 when(customerRepository.findRequireResponsibleForMinorById(getCurrentTenant())).thenReturn(true);
-                when(customerTimeService.today()).thenReturn(today);
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(today);
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1498,7 +1501,7 @@ class StudentServiceTest {
                 LocalDate today = LocalDate.of(2026, 12, 8);
 
                 when(customerRepository.findRequireResponsibleForMinorById(getCurrentTenant())).thenReturn(false);
-                when(customerTimeService.today()).thenReturn(today);
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(today);
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1518,7 +1521,7 @@ class StudentServiceTest {
 
                 student.setBirthdate(LocalDate.of(2003, 2, 1));
 
-                when(customerTimeService.today()).thenReturn(today);
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(today);
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -1541,7 +1544,7 @@ class StudentServiceTest {
                 LocalDate bdate = today.minusYears(18);
                 student.setBirthdate(bdate);
 
-                when(customerTimeService.today()).thenReturn(today);
+                when(customerTimeService.today(getCurrentTenant())).thenReturn(today);
 
                 studentService.createForExistingAccount(userAccount, getCurrentTenant(), studentProfileDTO);
 
@@ -2192,7 +2195,7 @@ class StudentServiceTest {
                             InstitutionType.UNIVERSITY
                     ),
                     "2026100456",
-                    "18/03/2004"
+                    LocalDate.of(2004, 03, 18)
             );
         }
 
@@ -2202,9 +2205,11 @@ class StudentServiceTest {
             @Test
             @DisplayName("deve realizar o update do estudante quando os dados são válidos")
             void shouldUpdateStudentWhenDataIsValid() {
+                String encodedPassword = "sds6$%aksdals";
+
                 when(studentRepository.findByEmail(studentEmail)).thenReturn(Optional.of(student));
                 doNothing().when(studentRequestMapper).studentUpdateFromDTO(dto, student);
-                when(passwordEncoder.encode(dto.password())).thenReturn("sds6$%aksdals");
+                when(passwordEncoder.encode(dto.password())).thenReturn(encodedPassword);
                 when(studentRepository.save(student)).thenReturn(student);
                 when(studentResponseMapper.toDTO(student)).thenReturn(studentResponseDTO);
 
@@ -2213,8 +2218,6 @@ class StudentServiceTest {
                 verify(studentRepository, times(1)).save(studentArgCaptor.capture());
                 Student savedValue = studentArgCaptor.getValue();
 
-                // senha codificada antes de salvar
-                assertEquals("sds6$%aksdals", savedValue.getUserAccount().getPassword());
                 // telefone normalizado para E.164
                 assertEquals("+5575998877665", savedValue.getTelephone());
 
@@ -2224,6 +2227,7 @@ class StudentServiceTest {
                 verify(studentRequestMapper, times(1)).studentUpdateFromDTO(dto, student);
                 verify(passwordEncoder, times(1)).encode(dto.password());
                 verify(studentResponseMapper, times(1)).toDTO(student);
+                verify(userAccountService, times(1)).changePassword(student.getUserAccount(), encodedPassword);
             }
 
             @Test
@@ -2282,7 +2286,7 @@ class StudentServiceTest {
 
             @Test
             @DisplayName("deve realizar o encode e update da senha quando ela for informada")
-            void shouldEncodeAndUpdatePasswordWhenPasswordIsProvided() {
+            void shouldEncodeAndPassToUpdatePasswordWhenPasswordIsProvided() {
                 dto = new StudentUpdateDTO(null, "my_new_pass-123", null, null, null, null, null, null, null, null);
 
                 when(studentRepository.findByEmail(studentEmail)).thenReturn(Optional.of(student));
@@ -2296,11 +2300,10 @@ class StudentServiceTest {
                 verify(studentRepository, times(1)).save(studentArgCaptor.capture());
                 Student savedValue = studentArgCaptor.getValue();
 
-                assertEquals("sds6$%aksdals", savedValue.getUserAccount().getPassword());
-
                 verify(userAccountRepository, never()).existsByEmail(any());
                 verify(studentRepository, never()).existsByTelephoneIgnoringTenant(any());
                 verify(passwordEncoder, times(1)).encode(any());
+                verify(userAccountService, times(1)).changePassword(student.getUserAccount(), "sds6$%aksdals");
             }
 
             @ParameterizedTest

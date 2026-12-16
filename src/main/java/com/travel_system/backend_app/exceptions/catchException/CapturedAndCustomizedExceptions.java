@@ -1,25 +1,45 @@
 package com.travel_system.backend_app.exceptions.catchException;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.exceptions.standardError.AccessRestrictedError;
 import com.travel_system.backend_app.exceptions.standardError.BusinessRuleError;
 import com.travel_system.backend_app.exceptions.standardError.StandardError;
+import com.travel_system.backend_app.exceptions.standardError.ValidationError;
 import com.travel_system.backend_app.service.CustomerTimeService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.messaging.handler.annotation.support.MethodArgumentTypeMismatchException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.context.request.WebRequest;
 
-import java.time.LocalDate;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @ControllerAdvice
 public class CapturedAndCustomizedExceptions {
+
+    private static final Logger log = LoggerFactory.getLogger(CapturedAndCustomizedExceptions.class);
 
     private final CustomerTimeService customerTimeService;
 
@@ -668,7 +688,7 @@ public class CapturedAndCustomizedExceptions {
     @ExceptionHandler(AccessRestrictedException.class)
     public final ResponseEntity<AccessRestrictedError> AccessRestrictedException(AccessRestrictedException ex, WebRequest webRequest) {
         AccessRestrictedError accessRestricted = new AccessRestrictedError(
-                LocalDate.now(),
+                customerTimeService.instant(),
                 HttpStatus.FORBIDDEN.value(),
                 ex.getMessage(),
                 webRequest.getDescription(false),
@@ -685,7 +705,7 @@ public class CapturedAndCustomizedExceptions {
     @ExceptionHandler(BusinessRuleException.class)
     public final ResponseEntity<StandardError> BusinessRuleException(BusinessRuleException ex, WebRequest webRequest) {
         BusinessRuleError businessRuleError = new BusinessRuleError(
-                customerTimeService.today(),
+                customerTimeService.instant(),
                 HttpStatus.FORBIDDEN.value(),
                 ex.getMessage(),
                 webRequest.getDescription(false),
@@ -696,11 +716,103 @@ public class CapturedAndCustomizedExceptions {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(businessRuleError);
     }
 
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(StudentNotLinkedToTripException.class)
+    public final ResponseEntity<StandardError> StudentNotLinkedToTripException(StudentNotLinkedToTripException ex, WebRequest webRequest) {
+        // a mensagem original contém o e-mail do estudante
+        return buildErrorResponse("Estudante não está ativo em nenhuma viagem", webRequest, HttpStatus.NOT_FOUND);
+    }
+
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(EntityAssignmentNotFoundException.class)
+    public final ResponseEntity<StandardError> EntityAssignmentNotFoundException(EntityAssignmentNotFoundException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.NOT_FOUND);
+    }
+
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(EtaDataStatesInvalidException.class)
+    public final ResponseEntity<StandardError> EtaDataStatesInvalidException(EtaDataStatesInvalidException ex, WebRequest webRequest) {
+        // a mensagem original contém dados internos do cache
+        log.warn("Dados de ETA inválidos", ex);
+        return buildErrorResponse("Dados de previsão de chegada da viagem inválidos ou indisponíveis", webRequest, HttpStatus.CONFLICT);
+    }
+
+    // falhas de @Valid no corpo da requisição
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public final ResponseEntity<StandardError> MethodArgumentNotValidException(MethodArgumentNotValidException ex, WebRequest webRequest) {
+        Map<String, String> fields = new LinkedHashMap<>();
+
+        for (ObjectError error : ex.getBindingResult().getAllErrors()) {
+            String name = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
+            String message = error.getDefaultMessage() != null ? error.getDefaultMessage() : "valor inválido";
+            fields.merge(name, message, (first, second) -> first + "; " + second);
+        }
+
+        ValidationError validationError = new ValidationError(
+                customerTimeService.instant(),
+                HttpStatus.BAD_REQUEST.value(),
+                "Existem campos inválidos na requisição",
+                webRequest.getDescription(false),
+                fields
+        );
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(validationError);
+    }
+
+    // JSON malformado, corpo ausente ou valor incompatível com o tipo do campo (data, enum, UUID...)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public final ResponseEntity<StandardError> HttpMessageNotReadableException(HttpMessageNotReadableException ex, WebRequest webRequest) {
+        String message = "Corpo da requisição ausente ou malformado";
+
+        if (ex.getCause() instanceof JsonMappingException mappingException) {
+            String field = mappingException.getPath().stream()
+                    .map(JsonMappingException.Reference::getFieldName)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("."));
+
+            if (!field.isEmpty()) message = "Valor ou formato inválido no campo: " + field;
+        }
+
+        return buildErrorResponse(message, webRequest, HttpStatus.BAD_REQUEST);
+    }
+
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler(BadCredentialsException.class)
+    public final ResponseEntity<StandardError> BadCredentialsException(BadCredentialsException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.UNAUTHORIZED);
+    }
+
+    // sem usuário autenticado (ex: token expirado) mantém 401, para o front conseguir renovar a sessão
+    @ExceptionHandler(AccessDeniedException.class)
+    public final ResponseEntity<StandardError> AccessDeniedException(AccessDeniedException ex, WebRequest webRequest) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
+            return buildErrorResponse("Autenticação necessária ou sessão expirada", webRequest, HttpStatus.UNAUTHORIZED);
+        }
+
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.FORBIDDEN);
+    }
+
+    // mensagem genérica para não expor detalhes do SQL
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public final ResponseEntity<StandardError> DataIntegrityViolationException(DataIntegrityViolationException ex, WebRequest webRequest) {
+        log.error("Violação de integridade no banco de dados", ex);
+        return buildErrorResponse("Operação não permitida: os dados informados conflitam com registros existentes ou estão incompletos", webRequest, HttpStatus.CONFLICT);
+    }
+
     private ResponseEntity<StandardError> buildErrorCustomerResponse(Exception ex, WebRequest webRequest, HttpStatus httpStatus) {
+        return buildErrorResponse(ex.getMessage(), webRequest, httpStatus);
+    }
+
+    private ResponseEntity<StandardError> buildErrorResponse(String message, WebRequest webRequest, HttpStatus httpStatus) {
         StandardError standardError = new StandardError(
-                customerTimeService.today(),
+                customerTimeService.instant(),
                 httpStatus.value(),
-                ex.getMessage(),
+                message,
                 webRequest.getDescription(false)
         );
 

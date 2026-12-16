@@ -162,7 +162,12 @@ public class RegistrationReviewService {
         // gera log de acesso para operação sensível
         sensitiveDataAccessLogService.record(administrator.getUserAccount().getId(), ownerBuilt, ResourceType.TRANSPORT_REGISTRATION, request.getId(), Action.VIEW, null);
 
-        LocalDate resubmitDate = calculateResubmitDate(registration.getCustomerTerm(), getCurrentCustomer(request.getCustomerId()), customerTimeService.today(request.getCustomerId()));
+        // prazo de reenvio existe apenas para renovação (mesma regra do reject)
+        // a matrícula só recebe um período na aprovação, então em solicitações iniciais ele ainda é nulo
+        LocalDate resubmitDate = null;
+        if (request.getType() == RegistrationRequestType.RENEWAL && registration.getCustomerTerm() != null) {
+            resubmitDate = calculateResubmitDate(registration.getCustomerTerm(), getCurrentCustomer(request.getCustomerId()), customerTimeService.today(request.getCustomerId()));
+        }
 
         return buildRegistrationDetailsResponseDTO(request, registration, hasPendingPhoto, hasRegistrationPhoto, ownerBuilt, resubmitDate);
     }
@@ -369,13 +374,16 @@ public class RegistrationReviewService {
         updateRegistration.setRegistrationNumber(registrationNumber);
         updateRegistration.setStatus(TransportRegistrationStatus.ACTIVE);
 
-        String previousPhotoKey = updateRegistration.getPhotoStorageKey();
+        // só troca a foto se uma nova foi enviada: em UPDATE e RENEWAL ela é opcional e a atual deve ser mantida
+        if (request.getPendingPhotoStorageKey() != null) {
+            String previousPhotoKey = updateRegistration.getPhotoStorageKey();
 
-        updateRegistration.setPhotoStorageKey(request.getPendingPhotoStorageKey());
-        request.setPendingPhotoStorageKey(null);
+            updateRegistration.setPhotoStorageKey(request.getPendingPhotoStorageKey());
+            request.setPendingPhotoStorageKey(null);
 
-        if (previousPhotoKey != null) {
-            eventPublisher.publishEvent(new DocumentFilesDeletionRequestedEvent(List.of(previousPhotoKey)));
+            if (previousPhotoKey != null) {
+                eventPublisher.publishEvent(new DocumentFilesDeletionRequestedEvent(List.of(previousPhotoKey)));
+            }
         }
 
         updateRegistration.setCustomerTerm(resolvedCustomerTerm);
@@ -405,12 +413,23 @@ public class RegistrationReviewService {
             case INITIAL -> customerTermRepository.findByCurrentDate(customerTimeService.today())
                     .or(() -> customerTermRepository.findFirstByStartTermAfterOrderByStartTermAsc(customerTimeService.today()))
                     .orElseThrow(() -> new CustomerTermAbsencePeriodException("Cadastre um período antes de continuar"));
-            case RENEWAL -> // busca o período mais próximo
-                    customerTermRepository.findFirstByStartTermAfterOrderByStartTermAsc(request.getTargetTerm().getEndTerm())
+            case RENEWAL -> // busca o período mais próximo após o período atual da matrícula
+                    customerTermRepository.findFirstByStartTermAfterOrderByStartTermAsc(currentRegistrationTerm(request).getEndTerm())
                             .orElseThrow(() -> new CustomerTermAbsencePeriodException("Cadastre um período antes de continuar"));
             case UPDATE -> // se for update retorna o período da própria matrícula, sem altertações
-                    request.getTargetTerm();
+                    currentRegistrationTerm(request);
         };
+    }
+
+    // período atual da matrícula: o targetTerm da solicitação só é preenchido na aprovação, por isso não serve de referência aqui
+    private CustomerTerm currentRegistrationTerm(RegistrationRequest request) {
+        CustomerTerm currentTerm = request.getTransportRegistration().getCustomerTerm();
+
+        if (currentTerm == null) {
+            throw new CustomerTermAbsencePeriodException("A matrícula não possui um período vinculado");
+        }
+
+        return currentTerm;
     }
 
     private List<TransportRegistrationReviewDetailsDTO.RegistrationReqDocuments> getDocumentsByRequest(UUID requestId) {

@@ -146,13 +146,18 @@ public class AdministratorService {
             throw new InactiveAccountModificationException("Não é possível atualizar uma conta desativada");
         }
 
+        UserAccount userAccount = loggedAdm.getUserAccount();
+
         // validações de duplicação de recursos no sistema
-        boolean isValidEmail = admRequestDTO.email() != null && !admRequestDTO.email().isBlank();
-        if (isValidEmail) {
-            if (!admRequestDTO.email().equals(loggedAdm.getUserAccount().getEmail())) {
-                if (userAccountRepository.existsByEmail(admRequestDTO.email())) {
+        if (admRequestDTO.email() != null && !admRequestDTO.email().isBlank()) {
+            String normalizeEmail = admRequestDTO.email().toLowerCase(Locale.ROOT);
+
+            if (!normalizeEmail.equals(userAccount.getEmail())) {
+                if (userAccountRepository.existsByEmail(normalizeEmail)) {
                     throw new DuplicateResourceException("Email já registrado no sistema");
                 }
+
+                userAccount.setEmail(normalizeEmail);
             }
         }
 
@@ -169,12 +174,6 @@ public class AdministratorService {
 
         // usa MapStruct p/ atualizar apenas os campos não nulos
         administratorRequestMapper.administratorUpdateFromDTO(admRequestDTO, loggedAdm);
-
-        UserAccount userAccount = loggedAdm.getUserAccount();
-
-        if (isValidEmail) {
-            userAccount.setEmail(admRequestDTO.email());
-        }
 
         if (admRequestDTO.password() != null && !admRequestDTO.password().isBlank()) {
             userAccountService.changePassword(userAccount, passwordEncoder.encode(admRequestDTO.password()));

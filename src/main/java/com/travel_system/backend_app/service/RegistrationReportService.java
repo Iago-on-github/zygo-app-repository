@@ -306,9 +306,9 @@ public class RegistrationReportService {
         // caso não ache, retorna um arr vazio
         return routeCountViews.stream()
                 .map(routeCountView -> {
-                    List<RegistrationDistributionDTO.RouteScheduleDTO> hourMappingOrDefault = hourMapping.getOrDefault(routeCountView.getId(), List.of());
+                    List<RegistrationDistributionDTO.RouteScheduleDTO> hourMappingOrDefault = hourMapping.getOrDefault(routeCountView.getStandardRouteId(), List.of());
 
-                    return new RegistrationDistributionDTO.ByRouteDTO(routeCountView.getId(), routeCountView.getStandardRouteName(), routeCountView.getTotal(), hourMappingOrDefault);
+                    return new RegistrationDistributionDTO.ByRouteDTO(routeCountView.getStandardRouteId(), routeCountView.getStandardRouteName(), routeCountView.getTotal(), hourMappingOrDefault);
                 })
                 .sorted(Comparator.comparing(RegistrationDistributionDTO.ByRouteDTO::total).reversed())
                 .toList();
@@ -373,7 +373,7 @@ public class RegistrationReportService {
         // aluno sem turno vira lista vazia
         return countStudentShifts.stream()
                 .map(dto -> new RegistrationDistributionDTO.ByShiftsDTO(
-                        dto.getShift(),
+                        dto.getShifts(),
                         dto.getTotal()
                 )).toList();
     }

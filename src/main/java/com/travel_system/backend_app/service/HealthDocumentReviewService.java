@@ -13,6 +13,7 @@ import com.travel_system.backend_app.model.dtos.request.OwnerBuilt;
 import com.travel_system.backend_app.model.dtos.response.DocumentDownloadResponseDTO;
 import com.travel_system.backend_app.model.dtos.response.DocumentResponseDTO;
 import com.travel_system.backend_app.model.enums.Action;
+import com.travel_system.backend_app.model.enums.DocumentCategory;
 import com.travel_system.backend_app.model.enums.DocumentStatus;
 import com.travel_system.backend_app.model.enums.OwnerType;
 import com.travel_system.backend_app.model.enums.ResourceType;
@@ -64,12 +65,12 @@ public class HealthDocumentReviewService {
 
     @Transactional(readOnly = true)
     public Page<DocumentResponseDTO> listPendingDocuments(Pageable pageable) {
-        return documentRepository.findPendingDocsByUploadDateAsc(DocumentStatus.PENDING_REVIEW, pageable).map(documentResponseMapper::toDTO);
+        return documentRepository.findPendingHealthDocsByUploadDateAsc(DocumentStatus.PENDING_REVIEW, pageable).map(documentResponseMapper::toDTO);
     }
 
     @Transactional(readOnly = true)
     public List<DocumentResponseDTO> findDocumentsByOwner(UUID ownerId) {
-        return documentRepository.findByOwner(ownerId).stream().map(documentResponseMapper::toDTO).toList();
+        return documentRepository.findAllByOwnerIdAndCategory(ownerId, DocumentCategory.HEALTH).stream().map(documentResponseMapper::toDTO).toList();
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +78,7 @@ public class HealthDocumentReviewService {
         UUID admId = userProfileResolver.resolveAdminForDocuments(documentId);
 
         Document document = documentRepository.findById(documentId)
+                .filter(doc -> doc.getDocumentCategory() == DocumentCategory.HEALTH)
                 .orElseThrow(() -> new DocumentNotFoundException("Documento não encontrado"));
 
         if (document.getDocumentStatus() == DocumentStatus.REJECTED || document.getDocumentStatus() == DocumentStatus.REPLACED) {
@@ -104,6 +106,7 @@ public class HealthDocumentReviewService {
         UUID adminId = userProfileResolver.resolveAdminForDocuments(documentId);
 
         Document document = documentRepository.findByIdForUpdate(documentId)
+                .filter(doc -> doc.getDocumentCategory() == DocumentCategory.HEALTH)
                 .orElseThrow(() -> new DocumentNotFoundException("Documento não encontrado"));
 
         // exception se documento não pendente
@@ -113,7 +116,7 @@ public class HealthDocumentReviewService {
 
         // se documento já passou a validade
         LocalDate validUntil = document.getValidUntil();
-        if (validUntil != null && !validUntil.isBefore(customerTimeService.today())) {
+        if (validUntil != null && validUntil.isBefore(customerTimeService.today())) {
             throw new DocumentConflictException("A validade do documento está expirada");
         }
 
@@ -139,6 +142,7 @@ public class HealthDocumentReviewService {
         UUID adminId = userProfileResolver.resolveAdminForDocuments(documentId);
 
         Document document = documentRepository.findByIdForUpdate(documentId)
+                .filter(doc -> doc.getDocumentCategory() == DocumentCategory.HEALTH)
                 .orElseThrow(() -> new DocumentNotFoundException("Documento não encontrado"));
 
         // exception se documento não pendente

@@ -33,9 +33,11 @@ public interface ResponsibleAdultRequestMapper {
     ResponsibleAdult toUpdate(ResponsibleAdultUpdateDTO dto, @MappingTarget ResponsibleAdult responsibleAdult);
 
     // mapeamento auxiliares
-    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "id", ignore = true)
     Address toAddress(AddressRequestDTO dto);
 
-    @BeanMapping(ignoreByDefault = true)
-    Address toAddressUpdate(AddressUpdateDTO dto);
+    // atualiza o endereço existente: campos nulos no dto não sobrescrevem os valores atuais
+    @Mapping(target = "id", ignore = true)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateAddressFromDTO(AddressUpdateDTO dto, @MappingTarget Address address);
 }

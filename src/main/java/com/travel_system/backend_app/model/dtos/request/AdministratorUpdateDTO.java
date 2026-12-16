@@ -1,7 +1,6 @@
 package com.travel_system.backend_app.model.dtos.request;
 
-import org.springframework.cglib.core.Local;
-import org.springframework.format.annotation.DateTimeFormat;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -26,7 +25,7 @@ public record AdministratorUpdateDTO(
         @Size(min = 4, max = 20, message = "O seu cargo de responsável deve ter entre 4 e 20 caracteres")
         String jobTitle,
 
-        @DateTimeFormat(pattern = "dd/MM/yyyy")
+        @JsonFormat(pattern = "dd/MM/yyyy")
         @Past(message = "a data de nascimento deve estar no passado")
         LocalDate birthdate,
 

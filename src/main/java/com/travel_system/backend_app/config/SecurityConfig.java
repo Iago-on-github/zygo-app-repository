@@ -8,6 +8,7 @@ import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.security.UserActivityFilter;
 import com.travel_system.backend_app.service.UserActivityService;
 import com.travel_system.backend_app.resolvers.UserProfileResolver;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,19 +25,21 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import java.util.Arrays;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-    private final CorsSourceConfig corsSourceConfig;
-
     private final JwtTokenProvider jwtTokenProvider;
     private final UserActivityService userActivityService;
 
-    public SecurityConfig(CorsSourceConfig corsSourceConfig, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService) {
-        this.corsSourceConfig = corsSourceConfig;
+    public SecurityConfig(JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userActivityService = userActivityService;
     }
@@ -54,9 +57,15 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+        http.cors(cors ->
+                cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
 
-        http.csrf(AbstractHttpConfigurer::disable)
+        .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> {
+                    auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll(); // error path
                     configurePermitAllEndpoints(auth);
                     configureDriverEndpoints(auth);
                     configureStudentEndpoints(auth);
@@ -75,19 +84,15 @@ public class SecurityConfig {
                     configureCitiesEndpoints(auth);
                     configureAnyRequireAuthEndpoints(auth);
                 })
+
                 // tratamento de exceptions do spring security
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(
-                                (request,
-                                 response,
-                                 authException) ->
-                                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, authException.getMessage())))
+        (request,
+                        response,
+                        authException) ->
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, authException.getMessage())))
 
-                .cors(cors ->
-                        cors.configurationSource(corsSourceConfig.corsConfigurationSource()))
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
 
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
 
@@ -96,6 +101,22 @@ public class SecurityConfig {
                 .addFilterAfter(new UserActivityFilter(userActivityService), JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /*
+    * configuração cors
+    * */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Arrays.asList("*"));
+        configuration.setAllowedMethods(Arrays.asList("*"));
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
     }
 
     @Bean
@@ -122,6 +143,7 @@ public class SecurityConfig {
         auth
                 .requestMatchers("/v1/travel/{travelId}/join").hasRole(ROLE_USER)
                 .requestMatchers("/v1/travel/{travelId}/leave").hasRole(ROLE_USER)
+                .requestMatchers("/v1/travel/activeTrips").hasRole(ROLE_USER)
 
                 .requestMatchers("/v1/travel/**").hasRole(ROLE_DRIVER);
     }

@@ -59,7 +59,17 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public Page<CustomerOperationDataResponseDTO> getAllCustomers(String name, String cnpj, String contactEmail, String contactTelephone, GeneralStatus status, ClientSector clientSector, CustomerPlan plan, Pageable pageable) {
 
-        return customerRepository.findAllByOptionalFilters(name, cnpj, contactEmail, contactTelephone, status, clientSector, plan, pageable)
+        String normalizeEmail = contactEmail == null ? null : contactEmail.toLowerCase(Locale.ROOT);
+
+        return customerRepository.findAllByOptionalFilters(
+                blankToNull(name),
+                        blankToNull(cnpj),
+                        blankToNull(normalizeEmail),
+                        blankToNull(normalizeTelephone(contactTelephone)),
+                        status == null ? GeneralStatus.ACTIVE : status,
+                        clientSector,
+                        plan,
+                        pageable)
                 .map(customerResponseMapper::toDTO);
     }
 
@@ -91,15 +101,26 @@ public class CustomerService {
                 .orElseThrow(() -> new CityNotFoundException("City não encontrada"));
 
         // valida existência de dados duplicados a nível global
-        if (customerRepository.existsByCnpjIgnoringTenant(dto.cnpj())) {
+        String normalizeCnpjField = normalizeField(dto.cnpj());
+        if (customerRepository.existsByCnpjIgnoringTenant(normalizeCnpjField)) {
             throw new DuplicateResourceException("Customer com esse CNPJ já existe no sistema");
         }
 
-        if (customerRepository.existsByContactEmailIgnoringTenant(dto.contactEmail())) {
+        if (customerRepository.existsBySlugIgnoringTenant(dto.slug())) {
+            throw new DuplicateResourceException("Customer com esse slug já existe no sistema");
+        }
+
+        if (customerRepository.existsByLegalNameIgnoringTenant(dto.legalName())) {
+            throw new DuplicateResourceException("Customer com esse nome legal já existe no sistema");
+        }
+
+        String normalizeEmail = dto.contactEmail() == null ? null : dto.contactEmail().toLowerCase(Locale.ROOT);
+        if (customerRepository.existsByContactEmailIgnoringTenant(normalizeEmail)) {
             throw new DuplicateResourceException("Customer com esse email de contato já existe no sistema");
         }
 
-        if (customerRepository.existsByContactTelephoneIgnoringTenant(dto.contactTelephone())) {
+        String normalizeTelephone = normalizeTelephone(dto.contactTelephone());
+        if (customerRepository.existsByContactTelephoneIgnoringTenant(normalizeTelephone)) {
             throw new DuplicateResourceException("Customer com esse telefone de contato já existe no sistema");
         }
 
@@ -120,12 +141,16 @@ public class CustomerService {
 
         if (customer.getStatus() == GeneralStatus.INACTIVE) throw new InactiveAccountModificationException("Customer não está ativo");
 
+        // valida e realiza update do email e do telefone manualmente
+        validateDuplicatedDataOnUpdate(customerUpdateDTO, customer);
+
         customerRequestMapper.updateEntityFromDTO(customerUpdateDTO, customer);
 
         return customerResponseMapper.toDTO(customerRepository.save(customer));
     }
 
     // mudar plano (adc mais limitações aos planos)
+
     @Transactional
     public SensitiveOperationResponseDTO updateCustomerPlan(ChangeCustomerPlanPayload dto) {
         if (!customerRepository.existsByCnpj(dto.cnpj())) {
@@ -160,6 +185,61 @@ public class CustomerService {
         customer.setStatus(dto.status());
 
         customerRepository.save(customer);
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
+    // valida duplicidade a nível global apenas dos campos enviados e que realmente mudaram
+    private void validateDuplicatedDataOnUpdate(CustomerUpdateDTO dto, Customer customer) {
+        if (dto.slug() != null && !dto.slug().equals(customer.getSlug())
+                && customerRepository.existsBySlugIgnoringTenant(dto.slug())) {
+            throw new DuplicateResourceException("Customer com esse slug já existe no sistema");
+        }
+
+        if (dto.legalName() != null && !dto.legalName().equals(customer.getLegalName())
+                && customerRepository.existsByLegalNameIgnoringTenant(dto.legalName())) {
+            throw new DuplicateResourceException("Customer com esse nome legal já existe no sistema");
+        }
+
+        String normalizeEmail = dto.contactEmail() == null ? null : dto.contactEmail().toLowerCase(Locale.ROOT);
+        if (normalizeEmail != null && !normalizeEmail.equals(customer.getContactEmail())) {
+            if (customerRepository.existsByContactEmailIgnoringTenant(normalizeEmail)) {
+                throw new DuplicateResourceException("Customer com esse email de contato já existe no sistema");
+            }
+
+            customer.setContactEmail(normalizeEmail);
+        }
+
+
+        String normalizeTelephone = normalizeTelephone(customer.getContactTelephone());
+        if (normalizeTelephone != null && !normalizeTelephone.equals(customer.getContactTelephone())) {
+            if (customerRepository.existsByContactTelephoneIgnoringTenant(normalizeTelephone)) {
+                throw new DuplicateResourceException("Customer com esse telefone de contato já existe no sistema");
+            }
+
+            customer.setContactTelephone(normalizeTelephone);
+        }
+    }
+
+    // "123.456.789-00" e "12345678900" viram o mesmo valor
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
     }
 }
 

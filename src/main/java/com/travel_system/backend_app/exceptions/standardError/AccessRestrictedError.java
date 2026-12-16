@@ -5,7 +5,7 @@ import com.travel_system.backend_app.model.dtos.ownApi.AccessRestriction;
 import com.travel_system.backend_app.model.enums.AccessCategory;
 import com.travel_system.backend_app.model.enums.RestrictionLevel;
 
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 
 public class AccessRestrictedError extends StandardError{
@@ -15,7 +15,7 @@ public class AccessRestrictedError extends StandardError{
     private RestrictionLevel level;
     private List<AccessRestriction> restrictions;
 
-    public AccessRestrictedError(LocalDate timeStamp, int status, String error, String path, String errorCode, AccessCategory category, RestrictionLevel level, List<AccessRestriction> restrictions) {
+    public AccessRestrictedError(Instant timeStamp, int status, String error, String path, String errorCode, AccessCategory category, RestrictionLevel level, List<AccessRestriction> restrictions) {
         super(timeStamp, status, error, path);
         this.errorCode = errorCode;
         this.category = category;

@@ -33,7 +33,7 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM user_account_table WHERE email = :email)", nativeQuery = true)
     boolean existsByEmailIgnoringTenant(@Param("email") String email);
 
-    @Query(value = "SELECT COUNT(*) FROM student_table WHERE customer_id = :customerId", nativeQuery = true)
+    @Query(value = "SELECT COUNT(*) FROM student_table WHERE customer_id = :customerId AND left_at IS NULL", nativeQuery = true)
     long countStudentsInThisCustomer(@Param("customerId") UUID customerId);
 
 /*    Optional<Student> findByEmailOrTelephoneAndIdNot(String email, String telephone, UUID id);

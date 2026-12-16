@@ -211,6 +211,9 @@ class AdministratorServiceTest {
     private AdministratorRequestMapper admRequestMapper;
     @Mock
     private AdministratorResponseMapper admResponseMapper;
+
+    @Mock
+    private UserAccountService userAccountService;
     @Mock
     private PasswordEncoder passwordEncoder;
 
@@ -960,10 +963,12 @@ class AdministratorServiceTest {
             @Test
             @DisplayName("deve realizar o update do admin quando os dados são válidos")
             void shouldUpdateAdministratorWhenDataIsValid() {
+                String encodedPassword = "shdasd=12das2-sdyas";
+
                 ArgumentCaptor<Administrator> admArgCaptor = ArgumentCaptor.forClass(Administrator.class);
 
                 when(administratorRepository.findByEmail(admEmail)).thenReturn(Optional.of(administrator));
-                when(passwordEncoder.encode(updateDTO.password())).thenReturn("shdasd=12das2-sdyas");
+                when(passwordEncoder.encode(updateDTO.password())).thenReturn(encodedPassword);
                 when(administratorRepository.save(administrator)).thenReturn(administrator);
                 when(admResponseMapper.toDTO(administrator)).thenReturn(administratorResponseDTO);
 
@@ -976,14 +981,15 @@ class AdministratorServiceTest {
                 Administrator saved = admArgCaptor.getValue();
 
                 assertEquals(updateDTO.email(), saved.getUserAccount().getEmail());
-                // senha encoded
-                assertEquals("shdasd=12das2-sdyas", saved.getUserAccount().getPassword());
+
                 assertEquals("+55" + updateDTO.telephone(), saved.getTelephone());
 
                 // demais campos são responsabilidade do MapStruct
                 verify(admRequestMapper, times(1)).administratorUpdateFromDTO(updateDTO, administrator);
-                verify(passwordEncoder, times(1)).encode(updateDTO.password());
                 verify(admResponseMapper, times(1)).toDTO(administrator);
+
+                verify(userAccountService, times(1)).changePassword(userAccount, encodedPassword);
+                verify(passwordEncoder, times(1)).encode(updateDTO.password());
             }
 
             @Test
@@ -1075,13 +1081,15 @@ class AdministratorServiceTest {
             @Test
             @DisplayName("deve realizar o encoding e atualização da senha quando for inserida")
             void shouldEncodeAndUpdatePasswordWhenPasswordIsProvided() {
+                String encodedPassword = "shdasd=12das2-sdyas";
+
                 updateDTO = new AdministratorUpdateDTO(null, "new_account_password_26", null, null, null, null, null, null);
 
                 ArgumentCaptor<Administrator> admArgCaptor = ArgumentCaptor.forClass(Administrator.class);
 
                 when(administratorRepository.findByEmail(admEmail)).thenReturn(Optional.of(administrator));
                 when(administratorRepository.save(administrator)).thenReturn(administrator);
-                when(passwordEncoder.encode(updateDTO.password())).thenReturn("shdasd=12das2-sdyas");
+                when(passwordEncoder.encode(updateDTO.password())).thenReturn(encodedPassword);
                 when(admResponseMapper.toDTO(administrator)).thenReturn(administratorResponseDTO);
 
                 AdministratorResponseDTO result = administratorService.updateCurrentAdministrator(updateDTO);
@@ -1091,10 +1099,10 @@ class AdministratorServiceTest {
                 verify(administratorRepository, times(1)).save(admArgCaptor.capture());
                 Administrator saved = admArgCaptor.getValue();
 
-                assertEquals("shdasd=12das2-sdyas", saved.getUserAccount().getPassword());
-
                 verify(admRequestMapper, times(1)).administratorUpdateFromDTO(updateDTO, administrator);
                 verify(admResponseMapper, times(1)).toDTO(administrator);
+
+                verify(userAccountService, times(1)).changePassword(userAccount, encodedPassword);
                 verify(passwordEncoder, times(1)).encode(any());
             }
 

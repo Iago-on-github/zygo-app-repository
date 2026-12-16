@@ -36,7 +36,7 @@ public interface AdministratorRepository extends JpaRepository<Administrator, UU
     @Query(value = "SELECT * FROM administrator_table WHERE user_account_id IN (:userAccountIds)", nativeQuery = true)
     List<Administrator> findAllByUserAccountIdInIgnoringTenant(@Param("userAccountIds") Collection<UUID> userAccountIds);
 
-    @Query("SELECT COUNT(*) FROM Administrator adm WHERE adm.customerId = :customerId")
+    @Query("SELECT COUNT(*) FROM Administrator adm WHERE adm.customerId = :customerId AND adm.leftAt IS NULL")
     int countAdministratorsInThisCustomer(UUID customerId);
 
     Optional<Administrator> findByUserAccountId(UUID userAccountId);

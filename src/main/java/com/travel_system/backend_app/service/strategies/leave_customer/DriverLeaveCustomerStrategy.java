@@ -75,6 +75,7 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
         // dados pessoais saem (nome, sobrenome e foto ficam p/ o histórico)
         driver.setTelephone(null);
+        driver.setCpf(null);
         driver.setBirthdate(null);
         driver.setAddress(null);
         driver.setCnh(null);

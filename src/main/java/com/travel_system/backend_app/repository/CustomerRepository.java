@@ -52,6 +52,12 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM customer_table WHERE cnpj = :cnpj)", nativeQuery = true)
     boolean existsByCnpjIgnoringTenant(@Param("cnpj") String cnpj);
 
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM customer_table WHERE slug = :slug)", nativeQuery = true)
+    boolean existsBySlugIgnoringTenant(@Param("slug") String slug);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM customer_table WHERE legal_name = :legalName)", nativeQuery = true)
+    boolean existsByLegalNameIgnoringTenant(@Param("legalName") String legalName);
+
     @Query(value = "SELECT EXISTS (SELECT 1 FROM customer_table WHERE contact_email = :email)", nativeQuery = true)
     boolean existsByContactEmailIgnoringTenant(@Param("email") String email);
 

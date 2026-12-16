@@ -5,6 +5,6 @@ import com.travel_system.backend_app.model.enums.Shift;
 import java.util.List;
 
 public interface ShiftCountView {
-    Shift getShift();
+    Shift getShifts();
     long getTotal();
 }

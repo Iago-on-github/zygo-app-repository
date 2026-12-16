@@ -279,6 +279,8 @@ class ResponsibleAdultServiceTest {
     private StudentRepository studentRepository;
 
     @Mock
+    private UserAccountService userAccountService;
+    @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private CustomerTimeService customerTimeService;
@@ -1003,13 +1005,13 @@ class ResponsibleAdultServiceTest {
                 ResponsibleAdult savedValue = responsibleArgCaptor.getValue();
 
                 assertEquals("mariana.nova@gmail.com", savedValue.getUserAccount().getEmail());
-                assertEquals("66323%%hsdasdasdas", savedValue.getUserAccount().getPassword());
                 assertEquals("11144477735", savedValue.getCpf());
                 assertEquals("+5575991234567", savedValue.getTelephone());
 
                 verify(responsibleAdultResponseMapper, times(1)).toDTO(any());
                 verify(passwordEncoder, times(1)).encode(eq("novaSenha123"));
                 verify(responsibleAdultRepository, times(1)).findByEmail(eq(responsibleEmail));
+                verify(userAccountService, times(1)).changePassword(responsibleAccount, "66323%%hsdasdasdas");
             }
 
             @Test
@@ -1409,7 +1411,7 @@ class ResponsibleAdultServiceTest {
             }
 
             @Test
-            void shouldEncodeAndUpdatePasswordWhenPasswordIsProvided() {
+            void shouldEncodeAndPassToUpdatePasswordWhenPasswordIsProvided() {
                 String encodedPass = "ahisdha%%3222dasd";
 
                 responsibleAdultUpdateDTO = new ResponsibleAdultUpdateDTO(
@@ -1436,12 +1438,10 @@ class ResponsibleAdultServiceTest {
                 verify(responsibleAdultRepository, times(1)).save(responsibleArgCaptor.capture());
                 ResponsibleAdult savedValue = responsibleArgCaptor.getValue();
 
-                // confirma que a senha não foi modificada
-                assertEquals(encodedPass, savedValue.getUserAccount().getPassword());
-
                 verifyNoInteractions(userAccountRepository);
 
                 verify(passwordEncoder, times(1)).encode(eq("my-password-123@"));
+                verify(userAccountService, times(1)).changePassword(responsibleAccount, encodedPass);
 
                 verify(responsibleAdultResponseMapper, times(1)).toDTO(any());
             }

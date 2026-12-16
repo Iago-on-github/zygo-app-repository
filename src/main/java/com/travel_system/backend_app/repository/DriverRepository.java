@@ -38,13 +38,13 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM driver_table WHERE telephone = :telephone)", nativeQuery = true)
     boolean existsByTelephoneIgnoringTenant(@Param("telephone") String telephone);
 
-    @Query("SELECT COUNT(*) FROM Driver d WHERE d.customerId = :customerId")
+    @Query("SELECT COUNT(*) FROM Driver d WHERE d.customerId = :customerId AND d.leftAt IS NULL")
     long countDriverInThisCustomer(UUID customerId);
 
     @Query(value = "SELECT EXISTS (SELECT 1 FROM driver_table WHERE cpf = :cpf)", nativeQuery = true)
     boolean existsByCpfIgnoringTenant(String cpf);
 
-    @Query(value = "SELECT EXISTS (SELECT 1 FROM driver_table WHERE cnh.cnhNumber = :cnhNumber)", nativeQuery = true)
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM cnh_driver_table WHERE cnh_number = :cnhNumber)", nativeQuery = true)
     boolean existsByCnhNumberIgnoringTenant(String cnhNumber);
 
     @Query(value = """

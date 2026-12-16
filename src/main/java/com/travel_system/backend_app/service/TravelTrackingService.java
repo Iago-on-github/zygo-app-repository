@@ -342,33 +342,18 @@ public class TravelTrackingService {
     }
 
     // MÉTODOS AUXILIARES
+    // a ausência de coordenadas é esperada enquanto o motorista não envia a primeira localização:
+    // devolve os campos nulos para o front tratar (ex.: "aguardando localização"), sem lançar erro
     private LiveLocationDTO extractLiveCoordinates(UUID travelId) {
         LiveLocationDTO currentLocation = redisTrackingService.getLiveLocation(travelId);
 
-        log.info("currentLocation: {}", currentLocation);
+        if (currentLocation == null || currentLocation.latitude() == null || currentLocation.longitude() == null) {
+            log.debug("[extractLiveCoordinates] Localização ainda não disponível. Viagem: {}", travelId);
 
-        if (currentLocation == null ||
-                currentLocation.lastCalcLat() == null ||
-                currentLocation.lastCalcLng() == null ||
-                currentLocation.latitude() == null ||
-                currentLocation.longitude() == null ||
-                currentLocation.distance() == null) {
-            throw new LiveLocationDataNotFoundException("[extractLiveCoordinates] Dados obrigatórios do liveLocation são null ou inválidos. Viagem: " + travelId);
+            return new LiveLocationDTO(null, null, null, null, null, null, null);
         }
 
-        double currentLatitude = currentLocation.latitude();
-        double currentLongitude = currentLocation.longitude();
-
-        return new LiveLocationDTO(
-                currentLatitude,
-                currentLongitude,
-                currentLocation.geometry(),
-                currentLocation.distance(),
-                currentLocation.lastCalcLat(),
-                currentLocation.lastCalcLng(),
-                currentLocation.current_location_timestamp()
-        );
-
+        return currentLocation;
     }
 
     // verifica se deve recalcular

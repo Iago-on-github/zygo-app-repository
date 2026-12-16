@@ -40,8 +40,8 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 
     Optional<Document> findByIdAndStudentId(UUID documentId, UUID id);
 
-    @Query("SELECT d FROM Document d WHERE d.documentStatus = :status ORDER BY d.createdAt ASC")
-    Page<Document> findPendingDocsByUploadDateAsc(@Param("status") DocumentStatus status, Pageable pageable);
+    @Query("SELECT d FROM Document d WHERE d.documentStatus = :status AND d.documentCategory = com.travel_system.backend_app.model.enums.DocumentCategory.HEALTH ORDER BY d.createdAt ASC")
+    Page<Document> findPendingHealthDocsByUploadDateAsc(@Param("status") DocumentStatus status, Pageable pageable);
 
     @Query("SELECT d FROM Document d WHERE d.studentId = :ownerId OR d.driverId = :ownerId")
     List<Document> findByOwner(@Param("ownerId") UUID ownerId);
@@ -69,7 +69,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
                                            @Param("limit") LocalDate limit,
                                            @Param("category") DocumentCategory category);
 
-    @Query("SELECT d FROM Document d WHERE d.documentStatus IN :statuses AND d.validUntil IS NOT NULL AND d.validUntil > :today AND d.documentCategory = :category")
+    @Query("SELECT d FROM Document d WHERE d.documentStatus IN :statuses AND d.validUntil IS NOT NULL AND d.validUntil < :today AND d.documentCategory = :category")
     List<Document> findExpireForReminder(@Param("statuses") Collection<DocumentStatus> statuses, @Param("today") LocalDate today, @Param("category") DocumentCategory category);
 
     @Query("SELECT d FROM Document d WHERE d.documentStatus = :status AND d.validUntil IS NOT NULL AND d.validUntil > :today")

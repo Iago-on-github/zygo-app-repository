@@ -176,11 +176,11 @@ public class RegistrationDocumentLifecycleService {
      * - fase 3: alerta ao admin quando o próximo período não foi cadastrado
      * */
     public void processRegistrations() {
-        LocalDate today = customerTimeService.today();
-
         for (UUID customerId : customerRepository.findAllIds()) {
             try {
                 TenantContext.setCurrentTenant(customerId);
+
+                LocalDate today = customerTimeService.today(TenantContext.getCurrentTenant());
 
                 processCustomer(customerId, today);
 

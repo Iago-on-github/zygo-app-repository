@@ -36,3 +36,5 @@ build/
 .env
 
 /travels-app-firebase-config.json
+
+src/main/resources/pendencias

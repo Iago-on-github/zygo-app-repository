@@ -243,6 +243,8 @@ class DriverServiceTest {
     private CnhService cnhService;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private UserAccountService userAccountService;
 
     @Mock
     private DriverResponseMapper driverResponseMapper;
@@ -1501,8 +1503,10 @@ class DriverServiceTest {
             @Test
             @DisplayName("deve atualizar email, telefone, cpf, cnh e senha do motorista quando os dados são válidos")
             void shouldUpdateDriverWhenDataIsValid() {
+                String encodedPass = "74dfhjdf1232%%&¨3283";
+
                 when(driverRepository.findByEmail(driverEmail)).thenReturn(Optional.of(driver));
-                when(passwordEncoder.encode(driverUpdateDTO.password())).thenReturn("74dfhjdf1232%%&¨3283");
+                when(passwordEncoder.encode(driverUpdateDTO.password())).thenReturn(encodedPass);
                 when(driverRepository.save(driver)).thenReturn(driver);
                 when(driverResponseMapper.toDTO(driver)).thenReturn(driverResponseDTO);
 
@@ -1520,13 +1524,14 @@ class DriverServiceTest {
                 assertEquals("+5575991234567", savedValue.getTelephone());
                 assertEquals("11144477735", savedValue.getCpf());
                 assertEquals("98765432100", savedValue.getCnh().getCnhNumber());
-                assertEquals("74dfhjdf1232%%&¨3283", savedValue.getUserAccount().getPassword());
 
                 // checagens de duplicidade feitas com os valores novos e normalizados
                 verify(userAccountRepository, times(1)).existsByEmail(eq("carlos.souza@gmail.com"));
                 verify(driverRepository, times(1)).existsByTelephoneIgnoringTenant(eq("+5575991234567"));
                 verify(driverRepository, times(1)).existsByCpfIgnoringTenant(eq("11144477735"));
                 verify(driverRepository, times(1)).existsByCnhNumberIgnoringTenant(eq("98765432100"));
+
+                verify(userAccountService, times(1)).changePassword(userAccount, encodedPass);
 
                 // demais campos (nome, sobrenome, endereço...) são delegados ao mapper
                 verify(driverRequestMapper, times(1)).driverUpdateFromDTO(eq(driverUpdateDTO), eq(driver));
@@ -1536,8 +1541,10 @@ class DriverServiceTest {
             @Test
             @DisplayName("deve realizar o encode e update da senha quando ela for informada")
             void shouldEncodeAndUpdatePasswordWhenPasswordIsProvided() {
+                String encodedPassword = "74dfhjdf1232%%&¨3283";
+
                 when(driverRepository.findByEmail(driverEmail)).thenReturn(Optional.of(driver));
-                when(passwordEncoder.encode(driverUpdateDTO.password())).thenReturn("74dfhjdf1232%%&¨3283");
+                when(passwordEncoder.encode(driverUpdateDTO.password())).thenReturn(encodedPassword);
                 when(driverRepository.save(driver)).thenReturn(driver);
                 when(driverResponseMapper.toDTO(driver)).thenReturn(driverResponseDTO);
 
@@ -1546,11 +1553,11 @@ class DriverServiceTest {
                 verify(driverRepository, times(1)).save(driverArgCaptor.capture());
                 Driver savedValue = driverArgCaptor.getValue();
 
-                // senha salva é o hash, nunca o valor cru
-                assertEquals("74dfhjdf1232%%&¨3283", savedValue.getUserAccount().getPassword());
                 assertNotEquals(driverUpdateDTO.password(), savedValue.getUserAccount().getPassword());
 
                 verify(passwordEncoder, times(1)).encode(eq("novaSenha@2026"));
+                verify(userAccountService, times(1)).changePassword(userAccount, encodedPassword);
+
                 verify(driverRequestMapper, times(1)).driverUpdateFromDTO(eq(driverUpdateDTO), eq(driver));
                 verify(driverResponseMapper, times(1)).toDTO(driver);
             }

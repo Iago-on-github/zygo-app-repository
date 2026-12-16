@@ -22,9 +22,8 @@ public record DriverAcceptDTO(
         @Size(min = 11, max = 11, message = "o cpf deve ter 11 caracteres")
         String cpf,
 
-        @NotNull
-        @Past(message = "A data de nascimento deve estar no passado")
-        @JsonFormat(pattern = "dd/MM/yyyy")
+        @NotBlank(message = "Campo 'Telefone' é obrigatório")
+        @Pattern(regexp = "\\d{11}", message = "O telefone deve ter 11 dígitos")
         String telephone,
 
         @NotNull

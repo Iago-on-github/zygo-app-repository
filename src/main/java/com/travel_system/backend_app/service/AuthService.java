@@ -26,6 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ public class AuthService {
 
     private final PasswordEncoder passwordEncoder;
 
+    private final PermissionsService permissionsService;
     private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
     private final UserProfileResolver userProfileResolver;
@@ -60,11 +62,12 @@ public class AuthService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PermissionsRepository permissionsRepository, PasswordEncoder passwordEncoder, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
+    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PermissionsRepository permissionsRepository, PasswordEncoder passwordEncoder, PermissionsService permissionsService, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.emailVerificationTokenRepository = emailVerificationTokenRepository;
         this.permissionsRepository = permissionsRepository;
         this.passwordEncoder = passwordEncoder;
+        this.permissionsService = permissionsService;
         this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
         this.userProfileResolver = userProfileResolver;
@@ -92,6 +95,9 @@ public class AuthService {
         userAccount.setUserAccountType(UserAccountType.UNASSIGNED);
         userAccount.setEmailVerified(false);
         userAccount.setLastActivityAt(Instant.now());
+
+        // adiciona a role inicial ao usuário
+        permissionsService.assignPermissions(userAccount, UserAccountType.UNASSIGNED);
 
         try {
             userAccountRepository.saveAndFlush(userAccount);
@@ -170,7 +176,7 @@ public class AuthService {
         // processa a autenticação
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, loginRequestDto.password()));
-        } catch (Exception e) {
+        } catch (AuthenticationException e) {
             throw new BadCredentialsException("Email ou senha inválidos. Tente novamente");
         }
 

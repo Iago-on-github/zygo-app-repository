@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
+
 public record StudentUpdateDTO(
         @Email(message = "Verifique a inserção do email")
         String email,
@@ -39,6 +41,6 @@ public record StudentUpdateDTO(
 
         @Past(message = "A sua data de nascimento deve estar no passado")
         @JsonFormat(pattern = "dd/MM/yyyy")
-        String birthdate
+        LocalDate birthdate
 ) {
 }

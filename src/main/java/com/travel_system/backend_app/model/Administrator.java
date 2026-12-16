@@ -24,7 +24,7 @@ public class Administrator extends BaseTenantEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-    @OneToOne(optional = false)
+    @OneToOne
     @JoinColumn(name = "user_account_id", unique = true)
     private UserAccount userAccount;
     private String name;

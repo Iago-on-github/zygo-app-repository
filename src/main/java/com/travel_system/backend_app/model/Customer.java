@@ -9,6 +9,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -52,7 +53,7 @@ public class Customer {
     private boolean requireResponsibleForMinor = true;
     // data que é gravada uma vez que a configuração é true para determinar o prazo de regularizar e não pegar ngm de surpresa
     @Column(name = "require_responsible_for_minor_student_since")
-    private LocalDate requireResponsibleForMinorSince;
+    private LocalDate requireResponsibleForMinorSince = LocalDate.now();
 
     // dados de document (matricula do transporte)
 

@@ -12,6 +12,10 @@ public interface StudentRequestMapper {
 
     @Mapping(target = "address", source = "addressUpdate")
     @Mapping(target = "telephone", ignore = true)
+    @Mapping(target = "name", source = "name")
+    @Mapping(target = "lastName", source = "lastName")
+    @Mapping(target = "birthdate", source = "birthdate")
+    @Mapping(target = "cpf", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void studentUpdateFromDTO(StudentUpdateDTO dto, @MappingTarget Student student);
 
@@ -25,8 +29,10 @@ public interface StudentRequestMapper {
     Student toEntity(StudentProfileDTO studentProfileDTO);
 
     // mapeamentos auxiliares
+    // atualiza o endereço existente: campos nulos no dto não sobrescrevem os valores atuais
     @Mapping(target = "id", ignore = true)
-    Address toAddressUpdate(AddressUpdateDTO dto);
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateAddressFromDTO(AddressUpdateDTO dto, @MappingTarget Address address);
 
     @Mapping(target = "id", ignore = true)
     Address toAddress(AddressRequestDTO dto);

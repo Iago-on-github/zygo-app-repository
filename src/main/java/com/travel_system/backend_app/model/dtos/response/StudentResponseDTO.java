@@ -5,6 +5,7 @@ import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.Shift;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +20,7 @@ public record StudentResponseDTO(
         String cpf,
         GeneralStatus status,
         String profilePicture,
+        LocalDate birthdate,
         AddressResponseDTO addressResponse,
         List<StudentEnrollmentResponseDTO> studentEnrollmentResponse,
         UUID responsibleAdultId,

@@ -868,7 +868,8 @@ public class TravelService {
                 driver.getId(),
                 driver.getName(),
                 driver.getLastName(),
-                driver.getUserAccount().getEmail(),
+                // motorista que saiu do customer não possui mais conta vinculada
+                driver.getUserAccount() == null ? null : driver.getUserAccount().getEmail(),
                 driver.getTelephone(),
                 driver.getProfilePicture(),
                 driver.getCpf(),
