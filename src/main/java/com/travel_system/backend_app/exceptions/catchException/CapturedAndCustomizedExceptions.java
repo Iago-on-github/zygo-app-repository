@@ -20,6 +20,7 @@ import org.springframework.messaging.handler.annotation.support.MethodArgumentTy
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
@@ -782,6 +783,14 @@ public class CapturedAndCustomizedExceptions {
     @ExceptionHandler(BadCredentialsException.class)
     public final ResponseEntity<StandardError> BadCredentialsException(BadCredentialsException ex, WebRequest webRequest) {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.UNAUTHORIZED);
+    }
+
+    // falha interna durante o login (ex: banco indisponível), com mensagem genérica para não expor detalhes
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    @ExceptionHandler(InternalAuthenticationServiceException.class)
+    public final ResponseEntity<StandardError> InternalAuthenticationServiceException(InternalAuthenticationServiceException ex, WebRequest webRequest) {
+        log.error("Falha interna ao autenticar", ex);
+        return buildErrorResponse("Não foi possível realizar o login no momento. Tente novamente mais tarde", webRequest, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     // sem usuário autenticado (ex: token expirado) mantém 401, para o front conseguir renovar a sessão

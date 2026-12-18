@@ -112,8 +112,6 @@ public class PasswordRecoveryService {
             // obs.: o código é apenas carregado em memória, não é salvo no redis
             eventPublisher.publishEvent(new PasswordRecoveryEvent(account.getId(), channel, normalizedIdentifier, code, CODE_TTL));
 
-            System.out.println("achou a conta com o " + normalizedIdentifier);
-
             return "Se o " + resolveChannel + " inserido estiver correto enviaremos a você um código." ;
         }
 
@@ -156,7 +154,7 @@ public class PasswordRecoveryService {
                 .orElseThrow(() -> new InvalidRecoveryCodeException("Código inválido ou expirado. Solicite um novo código."));
 
         if (userAccount.getAnonymizedAt() != null) {
-            throw new InvalidRecoveryCodeException("");
+            throw new InvalidRecoveryCodeException("A sua conta está anonimizada desde: " + userAccount.getAnonymizedAt() + ". Não é possível prosseguir");
         }
 
         // confere se ainda está elegível

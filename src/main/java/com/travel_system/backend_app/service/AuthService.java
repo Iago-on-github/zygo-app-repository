@@ -25,6 +25,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -176,6 +177,9 @@ public class AuthService {
         // processa a autenticação
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, loginRequestDto.password()));
+        } catch (InternalAuthenticationServiceException e) {
+            // falha interna (ex: banco indisponível), não deve ser tratada como credencial inválida
+            throw e;
         } catch (AuthenticationException e) {
             throw new BadCredentialsException("Email ou senha inválidos. Tente novamente");
         }
@@ -214,11 +218,7 @@ public class AuthService {
             throw new BadCredentialsException("Token de refresh não fornecido.");
         }
 
-        if (refreshToken.startsWith("Bearer ")) {
-            refreshToken = refreshToken.substring("Bearer ".length());
-        }
-
-        RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(refreshToken);
+        RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(stripBearerPrefix(refreshToken));
 
         IssuedTokens issuedTokens = rotateAndIssueTokens(refreshTokenClaims);
 
@@ -237,7 +237,7 @@ public class AuthService {
         }
 
         try {
-            RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(refreshToken);
+            RefreshTokenClaims refreshTokenClaims = jwtTokenProvider.decodeRefresh(stripBearerPrefix(refreshToken));
 
             // log para auditoria
             log.info("[logout] - logout para o user: {}, e a session: {} ", refreshTokenClaims.userAccountId(), refreshTokenClaims.sessionId());
@@ -335,6 +335,10 @@ public class AuthService {
         if (userAccount.getAnonymizedAt() != null) {
             throw new AccountAnonymizedException("A sua conta foi anonimizada pelo sistema em: " + userAccount.getAnonymizedAt());
         }
+    }
+
+    private String stripBearerPrefix(String token) {
+        return token.startsWith("Bearer ") ? token.substring("Bearer ".length()) : token;
     }
 
     private Instant instant() {
