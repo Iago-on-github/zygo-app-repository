@@ -74,7 +74,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     }
 
                     UserAccount userAccount = userAccountRepository.findById(accessTokenClaims.userAccountId())
-                            .orElseThrow(() -> new EntityNotFoundException("Usuário não encontrado"));
+                            .orElseThrow(() -> new InvalidJwtAuthenticationToken("Usuário não encontrado"));
 
                     if (userAccount.getAnonymizedAt() != null) {
                         throw new InvalidJwtAuthenticationToken("Token inválido ou expirado");
@@ -147,8 +147,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
          * o JWT identifica a UserAccount, mas não é a fonte do customerId
          */
         UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
-
-        System.out.println("customerId from resolveTenantContext: " + customerId);
 
         /*
          * UNASSIGNED: ainda não possui perfil/Customer.
