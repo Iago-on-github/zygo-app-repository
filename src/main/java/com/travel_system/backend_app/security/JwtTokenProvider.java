@@ -49,8 +49,8 @@ public class JwtTokenProvider {
 
     private Algorithm algorithm = null;
 
-    private static JWTVerifier accessVerifier;
-    private static JWTVerifier refreshVerifier;
+    private JWTVerifier accessVerifier;
+    private JWTVerifier refreshVerifier;
 
     private static final int MIN_SECRET_BYTES = 32;
 
@@ -61,8 +61,8 @@ public class JwtTokenProvider {
     private static final String CLAIM_TOKEN_TYPE = "token_type";
 
     // tipos de tokens
-    private final String TYPE_ACCESS = "access";
-    private final String TYPE_REFRESH = "refresh";
+    private static final String TYPE_ACCESS = "access";
+    private static final String TYPE_REFRESH = "refresh";
 
     // roles que não possuem customerId nunca
     private static final List<String> NO_CUSTOMER_ROLES = List.of("ROLE_UNASSIGNED", "ROLE_PLATFORM_ADMIN");
@@ -79,25 +79,32 @@ public class JwtTokenProvider {
             throw new IllegalStateException("secret null ou curta demais");
         }
 
-
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalStateException("issuer nulo ou vazio");
         }
 
-        algorithm = Algorithm.HMAC256(secret.getBytes());
+        if (accessTokenValidity <= 0) {
+            throw new IllegalStateException("jwt.access-token-length deve ser maior que zero");
+        }
+
+        algorithm = Algorithm.HMAC256(secret.getBytes(StandardCharsets.UTF_8));
 
         // monta os verificadores
         accessVerifier = JWT.require(algorithm)
                 .withIssuer(issuer)
                 .withClaim(CLAIM_TOKEN_TYPE, TYPE_ACCESS)
+                .withClaimPresence(RegisteredClaims.SUBJECT)
                 .withClaimPresence(CLAIM_SID)
+                .withClaimPresence(RegisteredClaims.EXPIRES_AT)
                 .build();
 
 
         refreshVerifier = JWT.require(algorithm)
                 .withIssuer(issuer)
                 .withClaim(CLAIM_TOKEN_TYPE, TYPE_REFRESH)
+                .withClaimPresence(RegisteredClaims.SUBJECT)
                 .withClaimPresence(RegisteredClaims.JWT_ID)
+                .withClaimPresence(RegisteredClaims.EXPIRES_AT)
                 .withClaimPresence(CLAIM_SID)
                 .build();
     }
@@ -173,7 +180,7 @@ public class JwtTokenProvider {
             // recupera as claims e monta o dto
             Claim userAccountIdClaim = verify.getClaim("sub");
             Claim rolesClaim = verify.getClaim(CLAIM_ROLES);
-            Claim customerIdClaim = verify.getClaim("customerId");
+            Claim customerIdClaim = verify.getClaim(CLAIM_CUSTOMER_ID);
             Claim sessionIdClaim = verify.getClaim(CLAIM_SID);
             Claim issuedAtClaim = verify.getClaim("iat");
 
