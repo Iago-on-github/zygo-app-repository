@@ -51,11 +51,18 @@ public class CityController {
         return ResponseEntity.created(uri).body(newCity);
     }
 
+    @PatchMapping("/{cityId}/addCustomer/{customerId}")
+    public ResponseEntity<Void> addCustomer(@PathVariable UUID cityId, @PathVariable UUID customerId) {
+        cityService.addCustomer(cityId, customerId);
+
+        return ResponseEntity.ok().build();
+    }
+
     @PatchMapping("/{cityId}/removeCustomer/{customerId}")
     public ResponseEntity<Void> removeCustomer(@PathVariable UUID cityId, @PathVariable UUID customerId) {
         cityService.removeCustomer(cityId, customerId);
 
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok().build();
     }
 
     @PatchMapping("/{cityId}/status")

@@ -1,5 +1,7 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.exceptions.BusinessRuleException;
+import com.travel_system.backend_app.exceptions.DomainValidationException;
 import com.travel_system.backend_app.exceptions.DuplicateResourceException;
 import com.travel_system.backend_app.exceptions.InactiveAccountException;
 import com.travel_system.backend_app.interfaces.mappers.CityRequestMapper;
@@ -17,7 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+
+import static com.travel_system.backend_app.model.enums.BusinessErrorCode.RESOURCE_ALREADY_LINKED;
+import static com.travel_system.backend_app.model.enums.BusinessErrorCode.RESOURCE_LINK_LIMIT_REACHED;
 
 @Service
 public class CityService {
@@ -52,7 +58,7 @@ public class CityService {
 
     @Transactional(readOnly = true)
     public List<CityResponseDTO> getCitiesByStatus(GeneralStatus status) {
-        // por padrão, caso não mande status, seta como null
+        // por padrão, caso não mande status, seta como active
         if (status == null) {
             status = GeneralStatus.ACTIVE;
         }
@@ -71,21 +77,41 @@ public class CityService {
         return cityResponseMapper.toDTO(savedEntity);
     }
 
+    @Transactional
+    public void addCustomer(UUID cityId, UUID customerId) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new EntityNotFoundException("Customer não encontrado pelo Id: " + customerId));
+
+        if (customer.getCity() != null) {
+            throw new BusinessRuleException(RESOURCE_LINK_LIMIT_REACHED, Map.of());
+        }
+
+        City city = cityRepository.findById(cityId)
+                .orElseThrow(() -> new EntityNotFoundException("City não encontrada pelo id: " + cityId));
+
+        boolean isAlreadyLinked = city.getCustomers().stream().anyMatch(c -> c.getId().equals(customerId));
+
+        if (isAlreadyLinked) {
+            throw new BusinessRuleException(RESOURCE_ALREADY_LINKED, Map.of());
+        }
+
+        city.addCustomer(customer);
+    }
 
     @Transactional
     public void removeCustomer(UUID cityId, UUID customerId) {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new EntityNotFoundException("Customer não encontrado pelo Id: " + customerId));
 
-        if (customer.getStatus() == GeneralStatus.INACTIVE) {
-            throw new InactiveAccountException("Customer Inativo no sistema");
+        if (customer.getStatus() == GeneralStatus.ACTIVE) {
+            throw new DomainValidationException("Não é possível realizar o desvínculo de um Customer ativo");
         }
 
         City city = cityRepository.findById(cityId)
                 .orElseThrow(() -> new EntityNotFoundException("City não encontrada pelo id: " + cityId));
 
         if (customer.getCity() == null || !customer.getCity().getId().equals(cityId)) {
-            throw new IllegalArgumentException("O Customer " + customerId + " não pertence à cidade " + cityId);
+            throw new DomainValidationException("O Customer " + customerId + " não pertence à cidade " + cityId);
         }
 
        city.removeCustomer(customer);
