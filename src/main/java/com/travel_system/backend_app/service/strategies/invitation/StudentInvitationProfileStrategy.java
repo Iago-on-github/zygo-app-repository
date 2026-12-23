@@ -1,6 +1,5 @@
 package com.travel_system.backend_app.service.strategies.invitation;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel_system.backend_app.model.Invitation;
 import com.travel_system.backend_app.model.Student;
@@ -64,7 +63,7 @@ public class StudentInvitationProfileStrategy {
     private StudentInvitationDTO readProfileData(String profileData) {
         try {
             return objectMapper.readValue(profileData, StudentInvitationDTO.class);
-        } catch (JsonProcessingException e) {
+        } catch (Exception e) {
             throw new IllegalStateException("profileData inválido no convite", e);
         }
     }
