@@ -4,7 +4,7 @@ public enum TargetUserType {
     STUDENT (UserAccountType.STUDENT),
     DRIVER (UserAccountType.DRIVER),
     ADMINISTRATOR (UserAccountType.ADMINISTRATOR),
-    PLATFORM_ADMINISTRATOR (UserAccountType.PLATFORM_ADMINISTRATOR),
+/*    PLATFORM_ADMINISTRATOR (UserAccountType.PLATFORM_ADMINISTRATOR),*/
     RESPONSIBLE_ADULT (UserAccountType.RESPONSIBLE_ADULT);
 
     private final UserAccountType userAccountType;

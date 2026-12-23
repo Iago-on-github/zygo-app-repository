@@ -13,7 +13,9 @@ public enum BusinessErrorCode {
     PASSWORDS_MISMATCH(HttpStatus.BAD_REQUEST, "As senhas não são iguais."),
     STUDENT_WITHOUT_RESPONSIBLE(HttpStatus.BAD_REQUEST, "Você não possui nenhum responsável vinculado"),
     ENTITY_HAS_NO_BIRTHDATE(HttpStatus.BAD_REQUEST, "Você não possui data de nascimento definida, não é possível prosseguir"),
-    DRIVER_HAS_TRIP_IN_PROGRESS(HttpStatus.CONFLICT, "Motorista possui uma viagem em andamento, não é possível prosseguir.");
+    DRIVER_HAS_TRIP_IN_PROGRESS(HttpStatus.CONFLICT, "Motorista possui uma viagem em andamento, não é possível prosseguir."),
+    RESOURCE_ALREADY_LINKED(HttpStatus.CONFLICT, "Este componente já está vinculado ao componente informado da requisição."),
+    RESOURCE_LINK_LIMIT_REACHED(HttpStatus.CONFLICT, "Este recurso já atingiu o limite de vínculos permitidos e não pode receber um novo vínculo.");
 
 
     private final HttpStatus httpStatus;

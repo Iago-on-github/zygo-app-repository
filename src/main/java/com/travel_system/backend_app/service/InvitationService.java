@@ -33,6 +33,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -49,8 +50,8 @@ import static com.travel_system.backend_app.resolvers.AuthenticatedUserResolver.
 
 @Service
 public class InvitationService {
-
     private static final Logger log = LoggerFactory.getLogger(InvitationService.class);
+
     private final InvitationRepository invitationRepository;
     private final UserAccountRepository userAccountRepository;
     private final AdministratorRepository administratorRepository;
@@ -125,7 +126,7 @@ public class InvitationService {
                 .orElseThrow(() -> new InvitationNotFoundException("Convite não encontrado"));
 
         if (!invitation.isPending() || invitation.isExpired(instant())) {
-            throw new InvitationNotPendingException("O convite não está mais disponível");
+            throw new InvitationExpiredException("O convite não está mais disponível");
         }
 
         return institutionService.getActiveCatalogByCustomer(invitation.getCustomerId());
@@ -169,17 +170,14 @@ public class InvitationService {
         // salva com save and flush, lançando exception caso seja duplicado com PENDING
         Invitation savedInvitation = saveAndFlushHandlingDuplicate(invitation);
 
+        // busca o administrator que fez o convite
+        String administratorName = administratorRepository.findByUserAccountId(savedInvitation.getInvitedBy())
+                .map(Administrator::getName).orElse(null);
+
         // gera e publica evento
         InvitationCreatedEvent invitationCreatedEvent = new InvitationCreatedEvent(savedInvitation.getId(), savedInvitation.getInvitedUserAccountId(), savedInvitation.getCustomerId(), savedInvitation.getTargetUserType(), savedInvitation.getExpiresAt(), randomPureToken);
 
         eventPublisher.publishEvent(invitationCreatedEvent);
-
-        // busca o administrator que fez o convite
-        UserAccount userAccount = userAccountRepository.findById(savedInvitation.getInvitedBy())
-                .orElseThrow(() -> new EntityNotFoundException("UserAccount não encontrado."));
-
-        String administratorName = administratorRepository.findByUserAccountId(userAccount.getId())
-                .map(Administrator::getName).orElse(null);
 
         return invitationResponseMapper.toResponse(savedInvitation, administratorName, now);
     }
@@ -427,9 +425,9 @@ public class InvitationService {
     private Invitation saveAndFlushHandlingDuplicate(Invitation inv) {
         try {
             return invitationRepository.saveAndFlush(inv);
-        } catch (Exception e) {
+        } catch (DataIntegrityViolationException e) {
             if (hasConstraint(e)) {
-                throw new DuplicatePendingInvitationException("Pending duplicado");
+                throw new DuplicatePendingInvitationException("Já existe um convite pendente para este usuário");
             }
 
             throw e;

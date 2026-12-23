@@ -1,10 +1,7 @@
 package com.travel_system.backend_app.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.travel_system.backend_app.exceptions.CityNotFoundException;
-import com.travel_system.backend_app.exceptions.CustomerNotFoundException;
-import com.travel_system.backend_app.exceptions.DuplicateResourceException;
-import com.travel_system.backend_app.exceptions.InactiveAccountModificationException;
+import com.travel_system.backend_app.exceptions.*;
 import com.travel_system.backend_app.interfaces.mappers.CustomerRequestMapper;
 import com.travel_system.backend_app.interfaces.mappers.response.CustomerResponseMapper;
 import com.travel_system.backend_app.model.City;
@@ -181,6 +178,11 @@ public class CustomerService {
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         if (customer.getStatus() == dto.status()) throw new DuplicateResourceException("Customer já possui o status: " + dto.status());
+
+        // o customer precisa obrigatoriamente de uma city vinculada para ser ativo no sistema
+        if (customer.getCity() == null) {
+            throw new DomainValidationException("O Customer precisa obrigatoriamente de uma city vinculada");
+        }
 
         customer.setStatus(dto.status());
 
