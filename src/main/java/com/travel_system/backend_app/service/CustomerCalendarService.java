@@ -12,6 +12,7 @@ import com.travel_system.backend_app.model.CustomerHoliday;
 import com.travel_system.backend_app.model.CustomerTerm;
 import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.CustomerHolidayResponseDTO;
+import com.travel_system.backend_app.model.enums.GeneralStatus;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.repository.AdministratorRepository;
 import com.travel_system.backend_app.repository.CustomerHolidayRepository;
@@ -40,6 +41,8 @@ public class CustomerCalendarService {
     private final CustomerTermRepository customerTermRepository;
     private final CustomerHolidayRepository customerHolidayRepository;
 
+    private final CustomerTimeService customerTimeService;
+
     private final CustomerHolidayRequestMapper customerHolidayRequestMapper;
     private final CustomerHolidayResponseMapper customerHolidayResponseMapper;
 
@@ -48,11 +51,12 @@ public class CustomerCalendarService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public CustomerCalendarService(AdministratorRepository administratorRepository, CustomerRepository customerRepository, CustomerTermRepository customerTermRepository, CustomerHolidayRepository customerHolidayRepository, DateTimeFormats dateTimeFormats, CustomerHolidayRequestMapper customerHolidayRequestMapper, CustomerTermRequestMapper customerTermRequestMapper, CustomerHolidayResponseMapper customerHolidayResponseMapper, CustomerTermResponseMapper customerTermResponseMapper, ApplicationEventPublisher eventPublisher) {
+    public CustomerCalendarService(AdministratorRepository administratorRepository, CustomerRepository customerRepository, CustomerTermRepository customerTermRepository, CustomerHolidayRepository customerHolidayRepository, DateTimeFormats dateTimeFormats, CustomerTimeService customerTimeService, CustomerHolidayRequestMapper customerHolidayRequestMapper, CustomerTermRequestMapper customerTermRequestMapper, CustomerHolidayResponseMapper customerHolidayResponseMapper, CustomerTermResponseMapper customerTermResponseMapper, ApplicationEventPublisher eventPublisher) {
         this.administratorRepository = administratorRepository;
         this.customerRepository = customerRepository;
         this.customerTermRepository = customerTermRepository;
         this.customerHolidayRepository = customerHolidayRepository;
+        this.customerTimeService = customerTimeService;
         this.customerHolidayRequestMapper = customerHolidayRequestMapper;
         this.customerTermRequestMapper = customerTermRequestMapper;
         this.customerHolidayResponseMapper = customerHolidayResponseMapper;
@@ -183,10 +187,13 @@ public class CustomerCalendarService {
 
     @Transactional
     public void deleteCustomerTerm(UUID customerTermId) {
-        customerTermRepository.delete(findTerm(customerTermId));
+        CustomerTerm term = findTerm(customerTermId);
+        UUID customerId = findCustomer().getId();
+
+        customerTermRepository.delete(term);
 
         // publica evento de mudança no período
-        eventPublisher.publishEvent(new CustomerTermCacheInvalidationEvent(findCustomer().getId()));
+        eventPublisher.publishEvent(new CustomerTermCacheInvalidationEvent(customerId));
     }
 
     private CustomerTerm findTerm(UUID customerTermId) {
@@ -204,7 +211,14 @@ public class CustomerCalendarService {
     }
 
     private Administrator findAdmin() {
-        return administratorRepository.findByEmail(getAuthenticatedUserEmail()).orElseThrow(() -> new AccessDeniedException("Administrator não encontrado"));
+        Administrator administrator = administratorRepository.findByEmail(getAuthenticatedUserEmail())
+                .orElseThrow(() -> new AccessDeniedException("Administrator não encontrado"));
+
+        if (administrator.getStatus() == GeneralStatus.INACTIVE) {
+            throw new InactiveAccountException("Administrador inativo no sistema");
+        }
+
+        return administrator;
     }
 
     private Customer findCustomer() {
@@ -218,7 +232,7 @@ public class CustomerCalendarService {
     private LocalDate today() {
         Customer customer = findCustomer();
 
-        return LocalDate.now(ZoneId.of(customer.getTimeZone()));
+        return customerTimeService.today(customer.getId());
     }
 }
 
