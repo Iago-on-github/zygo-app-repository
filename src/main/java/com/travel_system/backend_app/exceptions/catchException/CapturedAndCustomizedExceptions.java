@@ -91,6 +91,12 @@ public class CapturedAndCustomizedExceptions {
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(CustomerInactiveException.class)
+    public final ResponseEntity<StandardError> CustomerInactiveException(CustomerInactiveException ex, WebRequest webRequest) {
+        return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);
+    }
+
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(InvalidResetTokenException.class)
     public final ResponseEntity<StandardError> InvalidResetTokenException(InvalidResetTokenException ex, WebRequest webRequest) {
         return buildErrorCustomerResponse(ex, webRequest, HttpStatus.BAD_REQUEST);

@@ -29,11 +29,6 @@ public interface CustomerRequestMapper {
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
     void updateEntityFromDTO(CustomerUpdateDTO customerUpdateDTO, @MappingTarget Customer customer);
 
-    @Mapping(target = "contactEmail", source = "contactEmail")
-    @Mapping(target = "contactTelephone", source = "contactTelephone")
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)
-    void updateMyContactFromDTO(CustomerContactUpdateDTO customerContactUpdateDTO, @MappingTarget Customer customer);
-
     @Mapping(target = "shifts", source = "dto.shifts")
     @Mapping(target = "operatingDays", source = "dto.operatingDays")
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreByDefault = true)

@@ -1,9 +1,11 @@
 package com.travel_system.backend_app.service;
 
 import com.travel_system.backend_app.events.CustomerSettingsCacheInvalidationEvent;
+import com.travel_system.backend_app.exceptions.CustomerInactiveException;
 import com.travel_system.backend_app.exceptions.CustomerNotFoundException;
 import com.travel_system.backend_app.exceptions.CustomerNotificationLogicException;
 import com.travel_system.backend_app.exceptions.DuplicateResourceException;
+import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.interfaces.mappers.CustomerRequestMapper;
 import com.travel_system.backend_app.interfaces.mappers.response.CustomerHolidayResponseMapper;
 import com.travel_system.backend_app.interfaces.mappers.response.CustomerResponseMapper;
@@ -50,7 +52,7 @@ public class CustomerSettingsService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public CustomerSettingsService(CustomerRepository customerRepository, AdministratorRepository administratorRepository, StandardRouteRepository standardRouteRepository, RouteStopRepository routeStopRepository, CustomerHolidayResponseMapper customerHolidayResponseMapper, S3StorageService storageService, CustomerHolidayRepository customerHolidayRepository, CustomerTermRepository customerTermRepository, CustomerTimeService customerTimeService, AdministratorService administratorService, DriverService driverService, StudentService studentService, CustomerRequestMapper customerRequestMapper, CustomerResponseMapper customerResponseMapper, ApplicationEventPublisher eventPublisher) {
+    public CustomerSettingsService(CustomerRepository customerRepository, AdministratorRepository administratorRepository, StandardRouteRepository standardRouteRepository, S3StorageService storageService, CustomerHolidayRepository customerHolidayRepository, CustomerTermRepository customerTermRepository, CustomerTimeService customerTimeService, AdministratorService administratorService, DriverService driverService, StudentService studentService, CustomerRequestMapper customerRequestMapper, CustomerResponseMapper customerResponseMapper, ApplicationEventPublisher eventPublisher) {
         this.customerRepository = customerRepository;
         this.administratorRepository = administratorRepository;
         this.standardRouteRepository = standardRouteRepository;
@@ -68,41 +70,54 @@ public class CustomerSettingsService {
 
     @Transactional(readOnly = true)
     public CustomerSettingsResponseDTO getMyCustomer() {
-        Customer customer = findCustomer();
+        Customer customer = findCustomerByLoggedAdmin();
 
         return customerResponseMapper.toSettingsDTO(customer);
     }
 
     @Transactional(readOnly = true)
     public CustomerPlanResponseDTO getPlanUsage() {
-        Customer customer = findCustomer();
+        Customer customer = findCustomerByLoggedAdmin();
         CustomerPlan plan = customer.getPlan();
 
         long adminsCount = administratorService.countAdministratorInThisCustomer(customer.getId());
         long driversCount = driverService.countDriversInThisCustomer(customer.getId());
         long studentsCount = studentService.countStudentsInThisCustomer(customer.getId());
 
-        CustomerPlanUsageResponseDTO planUsage = new CustomerPlanUsageResponseDTO(plan.getMaxAdministrators(), plan.getMaxDrivers(), plan.getMaxStudents());
+        CustomerPlanUsageResponseDTO planUsage = new CustomerPlanUsageResponseDTO(adminsCount, driversCount, studentsCount);
 
-        return new CustomerPlanResponseDTO(plan, adminsCount, driversCount, studentsCount, planUsage);
+        return new CustomerPlanResponseDTO(plan, plan.getMaxAdministrators(), plan.getMaxDrivers(), plan.getMaxStudents(), planUsage);
     }
 
     /*
     * provê aos users informações sobre o customer, como:
     * calendários, rotas e períodos
     * */
-    @Transactional
+    @Transactional(readOnly = true)
     public CustomerInfoResponseDTO getCustomerInfo() {
-        Customer customer = findCustomer();
+        UUID customerId = TenantContext.getCurrentTenant();
+
+        if (customerId == null) {
+            throw new IllegalStateException("Usuário sem Customer vinculado");
+        }
+
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
+
+        if (customer.getStatus() == GeneralStatus.INACTIVE) {
+            throw new CustomerInactiveException("Não é possível realizar essa operação pois o customer está inativo no sistema");
+        }
 
         // pega as rotas ativas com suas respectivas paradas em ordem
         List<CustomerInfoResponseDTO.StandardRouteDTO> standardRoutes = standardRouteRepository.findAllByStatus(GeneralStatus.ACTIVE).stream()
                 .map(this::toStandardRouteDTO).toList();
 
-        // pega os próximos 30 dias de feriados e período atual
-        List<CustomerHoliday> upcomingHolidays = customerHolidayRepository.findAllByDateBetweenOrderByDateAsc(customerTimeService.today(), customerTimeService.today().plusDays(30));
+        LocalDate today = today();
 
-        CustomerTerm currentTerm = customerTermRepository.findFirstByStartTermLessThanEqualAndEndTermGreaterThanEqual(customerTimeService.today(), customerTimeService.today())
+        // pega os próximos 30 dias de feriados e período atual
+        List<CustomerHoliday> upcomingHolidays = customerHolidayRepository.findAllByDateBetweenOrderByDateAsc(today, today.plusDays(30));
+
+        CustomerTerm currentTerm = customerTermRepository.findFirstByStartTermLessThanEqualAndEndTermGreaterThanEqual(today, today)
                 .orElse(null);
 
         return new CustomerInfoResponseDTO(
@@ -132,7 +147,7 @@ public class CustomerSettingsService {
     * */
     @Transactional
     public void updateTimeZone(TimeZoneUpdateDTO dto) {
-        Customer customer = findCustomer();
+        Customer customer = findCustomerByLoggedAdmin();
 
         customer.setTimeZone(dto.timeZone());
         customer.setTimeZoneConfirmed(true);
@@ -143,33 +158,39 @@ public class CustomerSettingsService {
 
     @Transactional
     public CustomerSettingsResponseDTO updateMyContact(CustomerContactUpdateDTO dto) {
-        Customer customer = findCustomer();
+        Customer customer = findCustomerByLoggedAdmin();
 
         // verificação de duplicidade global ignorando o customer atual
         if (dto.contactEmail() != null && !dto.contactEmail().isBlank()) {
-            if (!dto.contactEmail().equals(customer.getContactEmail())) {
-                if (customerRepository.existsByContactEmailIgnoringTenant(dto.contactEmail())) {
+            String normalizeEmail = normalizeEmail(dto.contactEmail());
+
+            if (!normalizeEmail.equals(customer.getContactEmail())) {
+                if (customerRepository.existsByContactEmailIgnoringTenant(normalizeEmail)) {
                     throw new DuplicateResourceException("Esse email já está em uso no sistema");
                 }
             }
+
+            customer.setContactEmail(normalizeEmail);
         }
 
         if (dto.contactTelephone() != null && !dto.contactTelephone().isBlank()) {
-            if (!dto.contactTelephone().equals(customer.getContactTelephone())) {
-                if (customerRepository.existsByContactTelephoneIgnoringTenant(dto.contactTelephone())) {
+            String normalizeTelephone = normalizeTelephone(dto.contactTelephone());
+
+            if (!normalizeTelephone.equals(customer.getContactTelephone())) {
+                if (customerRepository.existsByContactTelephoneIgnoringTenant(normalizeTelephone)) {
                     throw new DuplicateResourceException("Esse telefone já está em uso no sistema");
                 }
             }
-        }
 
-        customerRequestMapper.updateMyContactFromDTO(dto, customer);
+            customer.setContactTelephone(normalizeTelephone);
+        }
 
         return customerResponseMapper.toSettingsDTO(customerRepository.save(customer));
     }
 
     @Transactional
     public CustomerSettingsResponseDTO updateMySettings(CustomerSettingsUpdateDTO dto) {
-        Customer customer = findCustomer();
+        Customer customer = findCustomerByLoggedAdmin();
 
         if (dto.customerOptionalFunctionalities() != null) {
 
@@ -230,7 +251,7 @@ public class CustomerSettingsService {
         }
     }
 
-    private Customer findCustomer() {
+    private Customer findCustomerByLoggedAdmin() {
         Administrator administrator = administratorRepository.findByEmail(getAuthenticatedUserEmail())
                 .orElseThrow(() -> new AccessDeniedException("Administrador não encontrado"));
 
@@ -266,27 +287,27 @@ public class CustomerSettingsService {
     // período letivo, dia da semana e feriado
     private CustomerInfoResponseDTO.OperatingStatusDTO resolveOperatingStatus(Customer customer, CustomerTerm currentTerm, List<CustomerHoliday> upcomingHolidays) {
         if (currentTerm == null) {
-            return new CustomerInfoResponseDTO.OperatingStatusDTO(customerTimeService.today(), false, "Fora do período letivo");
+            return new CustomerInfoResponseDTO.OperatingStatusDTO(today(), false, "Fora do período letivo");
         }
-        if (!customer.getOperatingDays().contains(customerTimeService.today().getDayOfWeek())) {
-            return new CustomerInfoResponseDTO.OperatingStatusDTO(customerTimeService.today(), false, "Sem transporte neste dia da semana");
+        if (!customer.getOperatingDays().contains(today().getDayOfWeek())) {
+            return new CustomerInfoResponseDTO.OperatingStatusDTO(today(), false, "Sem transporte neste dia da semana");
         }
 
         // pega o feriado de hoje
-        Optional<CustomerHoliday> holidayToday = upcomingHolidays.stream().filter(h -> h.getDate().equals(customerTimeService.today())).findFirst();
+        Optional<CustomerHoliday> holidayToday = upcomingHolidays.stream().filter(h -> h.getDate().equals(today())).findFirst();
 
         if (holidayToday.isPresent()) {
             CustomerHoliday holiday = holidayToday.get();
 
             // se nao consta turnos, considera como o dia inteiro e com turnos só esses turnos ficam sem transporte
             if (holiday.getShifts().isEmpty()) {
-                return new CustomerInfoResponseDTO.OperatingStatusDTO(customerTimeService.today(), false, holiday.getDescription());
+                return new CustomerInfoResponseDTO.OperatingStatusDTO(today(), false, holiday.getDescription());
             }
 
-            return new CustomerInfoResponseDTO.OperatingStatusDTO(customerTimeService.today(), true, "Sem transporte nos turnos " + holiday.getShifts() + ": " + holiday.getDescription());
+            return new CustomerInfoResponseDTO.OperatingStatusDTO(today(), true, "Sem transporte nos turnos " + holiday.getShifts() + ": " + holiday.getDescription());
         }
 
-        return new CustomerInfoResponseDTO.OperatingStatusDTO(customerTimeService.today(), true, null);
+        return new CustomerInfoResponseDTO.OperatingStatusDTO(today(), true, null);
     }
 
     private AddressResponseDTO toAddressDTO(Address address) {
@@ -295,6 +316,30 @@ public class CustomerSettingsService {
         }
         return new AddressResponseDTO(address.getId(), address.getStreet(), address.getNumber(),
                 address.getNeighborhood(), address.getCity(), address.getCep(), address.getComplement());
+    }
+
+    // remove caracteres não numéricos e normaliza para o formato E.164 brasileiro (+55 + DDD + número)
+    private String normalizeTelephone(String telephone) {
+        if (telephone == null || telephone.isBlank()) return null;
+
+        String digits = telephone.replaceAll("\\D", "");
+
+        // já informado com o código do país (55 + DDD + número)
+        if (digits.startsWith("55") && digits.length() > 11) {
+            return "+" + digits;
+        }
+
+        return "+55" + digits;
+    }
+
+    private String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) return null;
+
+        return email.toLowerCase(Locale.ROOT);
+    }
+
+    private LocalDate today() {
+        return customerTimeService.today();
     }
 }
 
