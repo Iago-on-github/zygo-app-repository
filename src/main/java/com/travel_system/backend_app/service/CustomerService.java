@@ -136,7 +136,9 @@ public class CustomerService {
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
-        if (customer.getStatus() == GeneralStatus.INACTIVE) throw new InactiveAccountModificationException("Customer não está ativo");
+        if (customer.getStatus() == GeneralStatus.INACTIVE) {
+            throw new CustomerInactiveException("Não é possível realizar essa operação pois o customer está inativo no sistema");
+        }
 
         // valida e realiza update do email e do telefone manualmente
         validateDuplicatedDataOnUpdate(customerUpdateDTO, customer);
