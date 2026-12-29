@@ -47,7 +47,7 @@ public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrat
 
     @Override
     public void validateLeave(UserAccount account) {
-        ResponsibleAdult responsible = findResponsible();
+        ResponsibleAdult responsible = findResponsible(account.getEmail());
 
         LocalDate today = customerTimeService.today();
 
@@ -65,7 +65,7 @@ public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrat
 
     @Override
     public void unlinkFromCustomer(UserAccount account) {
-        ResponsibleAdult responsible = findResponsible();
+        ResponsibleAdult responsible = findResponsible(account.getEmail());
 
         // remove vínculo do aluno
         for (Student student : responsible.getStudents()) {
@@ -95,7 +95,7 @@ public class ResponsibleAdultLeaveCustomerStrategy implements LeaveCustomerStrat
         eventPublisher.publishEvent(new ClearRestrictionCacheEvent(account.getId()));
     }
 
-    private ResponsibleAdult findResponsible() {
-        return responsibleAdultRepository.findByEmail(getAuthenticatedUserEmail()).orElseThrow(() -> new AccessDeniedException("Responsible não encontrado"));
+    private ResponsibleAdult findResponsible(String email) {
+        return responsibleAdultRepository.findByEmail(email).orElseThrow(() -> new AccessDeniedException("Responsible não encontrado pelo email: " + email));
     }
 }

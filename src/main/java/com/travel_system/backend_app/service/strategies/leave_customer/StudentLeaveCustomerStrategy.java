@@ -57,7 +57,7 @@ public class StudentLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     @Override
     public void validateLeave(UserAccount account) {
-        Student student = findStudent();
+        Student student = findStudent(account.getEmail());
 
         // se o estudante estiver em uma viagem não deixa desativar
         if (travelRepository.existsByStudentIdAndStatusIn(student.getId(), BLOCKING_STATUSES)) {
@@ -67,7 +67,7 @@ public class StudentLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     @Override
     public void unlinkFromCustomer(UserAccount account) {
-        Student student = findStudent();
+        Student student = findStudent(account.getEmail());
 
         // apaga os docs
         healthDataCleanupService.deleteAllByOwner(new OwnerBuilt(OwnerType.STUDENT, student.getId()));
@@ -98,7 +98,7 @@ public class StudentLeaveCustomerStrategy implements LeaveCustomerStrategy {
         eventPublisher.publishEvent(new ClearRestrictionCacheEvent(account.getId()));
     }
 
-    private Student findStudent() {
-        return studentRepository.findByEmail(getAuthenticatedUserEmail()).orElseThrow(() -> new AccessDeniedException("Student não encontrado"));
+    private Student findStudent(String email) {
+        return studentRepository.findByEmail((email)).orElseThrow(() -> new AccessDeniedException("Student não encontrado pelo email: " + email));
     }
 }

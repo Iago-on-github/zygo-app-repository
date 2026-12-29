@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.guards.CustomerAccessGuard;
 import com.travel_system.backend_app.model.enums.TokenRevokedReason;
 import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.events.send_emails.EmailVerificationRequestedEvent;
@@ -52,6 +53,8 @@ public class AuthService {
 
     private final PasswordEncoder passwordEncoder;
 
+    private final CustomerAccessGuard customerAccessGuard;
+
     private final PermissionsService permissionsService;
     private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
@@ -63,11 +66,12 @@ public class AuthService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PermissionsRepository permissionsRepository, PasswordEncoder passwordEncoder, PermissionsService permissionsService, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
+    public AuthService(UserAccountRepository userAccountRepository, EmailVerificationTokenRepository emailVerificationTokenRepository, PermissionsRepository permissionsRepository, PasswordEncoder passwordEncoder, CustomerAccessGuard customerAccessGuard, PermissionsService permissionsService, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, UserProfileResolver userProfileResolver, AuthenticationManager authenticationManager, JwtTokenProvider jwtTokenProvider, UserActivityService userActivityService, PasswordRecoveryService passwordRecoveryService, ApplicationEventPublisher eventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.emailVerificationTokenRepository = emailVerificationTokenRepository;
         this.permissionsRepository = permissionsRepository;
         this.passwordEncoder = passwordEncoder;
+        this.customerAccessGuard = customerAccessGuard;
         this.permissionsService = permissionsService;
         this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
@@ -198,6 +202,11 @@ public class AuthService {
         * */
         UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
 
+        // verifica a integridade do customer para usuários de domínio apenas
+        if (userAccount.getUserAccountType() != UserAccountType.PLATFORM_ADMINISTRATOR && userAccount.getUserAccountType() != UserAccountType.UNASSIGNED) {
+            customerAccessGuard.assertActive(customerId);
+        }
+
         // extrai as ROLES
         List<String> roles = userAccount.getPermissions().stream()
                 .map(Permissions::getDescription).toList();
@@ -300,6 +309,11 @@ public class AuthService {
          * service realiza a validação de quem exatamente está realizando o login e recupera o customerId dela
          * */
         UUID customerId = userProfileResolver.resolveCustomerId(userAccount);
+
+        // verifica a integridade do customer para usuários de domínio apenas
+        if (userAccount.getUserAccountType() != UserAccountType.PLATFORM_ADMINISTRATOR && userAccount.getUserAccountType() != UserAccountType.UNASSIGNED) {
+            customerAccessGuard.assertActive(customerId);
+        }
 
         // extrai as ROLES
         List<String> roles = userAccount.getPermissions().stream()

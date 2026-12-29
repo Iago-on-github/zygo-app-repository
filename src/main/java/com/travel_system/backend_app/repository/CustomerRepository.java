@@ -4,14 +4,19 @@ import com.travel_system.backend_app.model.City;
 import com.travel_system.backend_app.model.Customer;
 import com.travel_system.backend_app.model.enums.*;
 import com.travel_system.backend_app.projections.CustomerMinorRequirementView;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +26,7 @@ import java.util.UUID;
 @Repository
 public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Customer> findByCnpj(@Param("cnpj") String cnpj);
 
     Optional<Customer> findBySlug(String slug);
@@ -82,4 +88,15 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     @Query("SELECT c.requireResponsibleForMinor FROM Customer c WHERE c.id = :customerId")
     boolean findRequireResponsibleForMinorById(@Param("customerId") UUID customerId);
+
+    @Query("SELECT c.id FROM Customer c WHERE c.status = 'INACTIVE' AND c.deactivatedAt <= :threshold AND c.usersUnlinkedAt IS NULL")
+    List<UUID> findCustomersPendingUnlink(Instant threshold);
+
+    @Transactional
+    @Modifying
+    @Query("UPDATE Customer c SET c.usersUnlinkedAt = :now WHERE c.id = :customerId AND c.status = 'INACTIVE' AND c.usersUnlinkedAt IS NULL")
+    void updateUsersUnlinkedAt(@Param("customerId") UUID customerId, @Param("now") Instant now);
+
+    @Query("SELECT COUNT(c) > 0 FROM Customer c WHERE c.id = :customerId AND c.status = :status")
+    boolean existsByIdAndStatus(@Param("customerId") UUID customerId, @Param("status") GeneralStatus status);
 }

@@ -1,14 +1,10 @@
 package com.travel_system.backend_app.service;
 
-import com.travel_system.backend_app.events.send_emails.SensitiveOperationCreatedEvent;
-import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
-import com.travel_system.backend_app.model.enums.TransportRegistrationStatus;
 import com.travel_system.backend_app.utils.DateTimeFormats;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -16,7 +12,8 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class EmailService {
@@ -252,6 +249,186 @@ public class EmailService {
                 body
         );
     }
+
+    // =========================================================
+    // CUSTOMER
+    // =========================================================
+
+    public void sendCustomerDeactivateEmailToUser(String userAccountEmail, Map<String, Object> customerInfoDetails, Instant unlinkAt) {
+
+        String customerName = String.valueOf(customerInfoDetails.get("customerName"));
+        String customerCnpj = String.valueOf(customerInfoDetails.get("customerCnpj"));
+        String customerContactTelephone = String.valueOf(customerInfoDetails.get("customerContactTelephone"));
+        String customerContactEmail = String.valueOf(customerInfoDetails.get("customerContactEmail"));
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o espaço <strong>%s</strong>, ao qual sua conta estava vinculada, foi desativado. Em decorrência disso, seu vínculo foi encerrado em <strong>%s</strong>.</p>
+
+            <p>A partir desse momento, você não poderá mais acessar ou utilizar os serviços disponibilizados por esse espaço na plataforma Zyggo.</p>
+
+            <p>Além disso, todos os seus dados pessoais sensíveis armazenados em decorrência desse vínculo, incluindo documentos e fotos, serão permanentemente excluídos dos nossos sistemas em 7 (sete) dias.</p>
+
+            <p>A Zyggo, produto desenvolvido e mantido pela Mesarunner, respeita a privacidade de seus usuários e não comercializa nem disponibiliza seus dados pessoais a terceiros para fins comerciais ou próprios.</p>
+
+            <p>Caso tenha dúvidas ou necessite de esclarecimentos sobre a desativação do espaço ou o encerramento do seu vínculo, recomendamos entrar em contato diretamente com a instituição utilizando as informações abaixo.</p>
+
+            <div class="info-box">
+                <p><strong>Instituição:</strong> %s</p>
+                <p><strong>CNPJ:</strong> %s</p>
+                <p><strong>Telefone para contato:</strong> %s</p>
+                <p><strong>E-mail para contato:</strong> %s</p>
+            </div>
+
+            <p>Agradecemos por ter utilizado os serviços disponibilizados por essa instituição através da Zyggo. Esperamos que sua experiência tenha sido positiva!</p>
+
+            <p>Atenciosamente,<br>
+            <strong>Equipe Zyggo</strong><br>
+            <span style="color: #777;">Uma solução desenvolvida e mantida pela Mesarunner.</span></p>
+            """.formatted(
+                escapeHtml(customerName),
+                escapeHtml(dateTimeFormats.formatInstantDate(unlinkAt)),
+                escapeHtml(customerName),
+                escapeHtml(customerCnpj),
+                escapeHtml(customerContactTelephone),
+                escapeHtml(customerContactEmail)
+        );
+
+        sendHtmlEmail(
+                userAccountEmail,
+                "Comunicado: Encerramento do seu vínculo com " + customerName,
+                "O espaço " + customerName + " foi desativado e seu vínculo foi encerrado.",
+                "Informações importantes sobre o encerramento do seu vínculo",
+                body
+        );
+    }
+
+    public void sendCustomerReactivateEmailToCustomer(String customerContactEmail, Instant reactivateAt) {
+        String link = baseUrl + "/support/implementation";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o espaço da sua instituição na <strong>Zyggo</strong> foi reativado com sucesso em <strong>%s</strong>.</p>
+
+            <p>A partir de agora, sua instituição poderá voltar a utilizar a plataforma e seus recursos para gerenciar as atividades relacionadas ao transporte universitário municipal.</p>
+
+            <div class="info-box">
+                <p><strong>Situação do espaço:</strong> ATIVO</p>
+                <p><strong>Data da reativação:</strong> %s</p>
+            </div>
+
+            <p><strong>Importante sobre os dados anteriores:</strong></p>
+
+            <p>Como o período de 7 (sete) dias após a desativação foi encerrado, a exclusão dos dados pessoais sensíveis vinculados ao espaço já foi efetivada. Portanto, a reativação não recupera documentos, fotografias ou outras informações que tenham sido permanentemente excluídas. Será necessário realizar novos cadastros e inserir novamente as informações necessárias.</p>
+
+            <p><strong>Precisa de ajuda para configurar seu espaço?</strong></p>
+
+            <p>A Mesarunner oferece um serviço de implantação assistida da Zyggo, pensado para instituições que desejam iniciar ou retomar suas atividades na plataforma com mais praticidade.</p>
+
+            <p>Por meio desse serviço contratado, nossa equipe poderá auxiliar na configuração inicial do espaço, organização das informações, cadastros necessários e preparação da plataforma para utilização pela sua instituição.</p>
+
+            <p>Se tiver interesse em conhecer as condições desse serviço e receber uma proposta, entre em contato conosco.</p>
+
+            %s
+
+            <p>Estamos à disposição para ajudar sua instituição a aproveitar melhor os recursos da Zyggo.</p>
+
+            <p>Atenciosamente,<br>
+            <strong>Equipe Zyggo</strong><br>
+            <span style="color: #777;">Uma solução desenvolvida e mantida pela Mesarunner.</span></p>
+            """.formatted(
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                button(link, "Conhecer o serviço de implantação")
+        );
+
+        sendHtmlEmail(
+                customerContactEmail,
+                "Seu espaço na Zyggo foi reativado!",
+                "A plataforma está novamente disponível para sua instituição. Confira também nosso serviço de implantação assistida.",
+                "Reativação concluída com sucesso!",
+                body
+        );
+    }
+
+    public void sendCustomerReactivateEmailToUsers(String userAccountEmail, String customerContactEmail, Instant reactivateAt) {
+        String link = baseUrl + "/login";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o espaço da instituição ao qual sua conta estava vinculada na <strong>Zyggo</strong> foi reativado com sucesso em <strong>%s</strong>.</p>
+
+            <div class="info-box">
+                <p><strong>Situação do espaço:</strong> ATIVO</p>
+                <p><strong>Data da reativação:</strong> %s</p>
+            </div>
+
+            <p>Com a reativação, você já pode acessar novamente sua conta e utilizar os serviços disponibilizados pela instituição na plataforma.</p>
+
+            %s
+
+            <p>Caso tenha dúvidas ou precise de esclarecimentos, entre em contato diretamente com a instituição pelo e-mail <strong>%s</strong>.</p>
+
+            <p>Atenciosamente,<br>
+            <strong>Equipe Zyggo</strong><br>
+            <span style="color: #777;">Uma solução desenvolvida e mantida pela Mesarunner.</span></p>
+            """.formatted(
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                button(link, "Acessar a Zyggo"),
+                escapeHtml(customerContactEmail)
+        );
+
+        sendHtmlEmail(
+                userAccountEmail,
+                "Seu acesso à Zyggo foi restabelecido!",
+                "O espaço da sua instituição foi reativado. Você já pode acessar sua conta novamente.",
+                "Seu acesso está disponível novamente!",
+                body
+        );
+    }
+
+    public void sendCustomerReactivateEmailToCustomerWithoutDeactivateBefore(String customerContactEmail, Instant reactivateAt) {
+        String link = baseUrl + "/login";
+
+        String body = """
+            <p>Olá!</p>
+
+            <p>Informamos que o espaço da sua instituição na <strong>Zyggo</strong> foi reativado com sucesso em <strong>%s</strong>.</p>
+
+            <div class="info-box">
+                <p><strong>Situação do espaço:</strong> ATIVO</p>
+                <p><strong>Data da reativação:</strong> %s</p>
+                <p><strong>Dados e configurações:</strong> PRESERVADOS</p>
+            </div>
+
+            <p>Como a reativação ocorreu dentro do período de tolerância, todas as informações, configurações e registros do seu espaço foram preservados. Você já pode voltar a utilizar normalmente os recursos da plataforma.</p>
+
+            %s
+
+            <p>Agradecemos por continuar utilizando a Zyggo. Estamos à disposição para ajudar sua instituição sempre que necessário.</p>
+
+            <p>Atenciosamente,<br>
+            <strong>Equipe Zyggo</strong><br>
+            <span style="color: #777;">Uma solução desenvolvida e mantida pela Mesarunner.</span></p>
+            """.formatted(
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                escapeHtml(dateTimeFormats.formatInstantDate(reactivateAt)),
+                button(link, "Acessar a Zyggo")
+        );
+
+        sendHtmlEmail(
+                customerContactEmail,
+                "Seu espaço na Zyggo foi reativado com sucesso!",
+                "Tudo foi restaurado e as informações do seu espaço foram preservadas.",
+                "Seu espaço está ativo novamente!",
+                body
+        );
+    }
+
 
     // =========================================================
     // INACTIVATION, ANONYMIZATION AND REMOVAL

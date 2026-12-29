@@ -1,6 +1,7 @@
 package com.travel_system.backend_app.controller.develop;
 
 import com.travel_system.backend_app.annotations.RequireAccess;
+import com.travel_system.backend_app.jobs.CustomerJobs;
 import com.travel_system.backend_app.jobs.InactivityAccountJobs;
 import com.travel_system.backend_app.jobs.MinorStudentJobs;
 import com.travel_system.backend_app.model.dtos.mapboxApi.RouteDetailsDTO;
@@ -42,8 +43,9 @@ public class DevSandboxController {
 
     private final InactivityAccountJobs inactivityAccountJobs;
     private final MinorStudentJobs minorStudentJobs;
+    private final CustomerJobs customerJobs;
 
-    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, FirebaseNotificationSender firebaseNotificationSender, InactivityAccountJobs inactivityAccountJobs, MinorStudentJobs minorStudentJobs) {
+    public DevSandboxController(TravelTrackingService travelTrackingService, RouteCalculationService routeCalculationService, MapboxAPIService mapboxAPIService, PushNotificationService pushNotificationService, FirebaseNotificationSender firebaseNotificationSender, InactivityAccountJobs inactivityAccountJobs, MinorStudentJobs minorStudentJobs, CustomerJobs customerJobs) {
         this.travelTrackingService = travelTrackingService;
         this.routeCalculationService = routeCalculationService;
         this.mapboxAPIService = mapboxAPIService;
@@ -51,6 +53,7 @@ public class DevSandboxController {
         this.firebaseNotificationSender = firebaseNotificationSender;
         this.inactivityAccountJobs = inactivityAccountJobs;
         this.minorStudentJobs = minorStudentJobs;
+        this.customerJobs = customerJobs;
     }
 
     @GetMapping("/{travelId}/location")
@@ -112,5 +115,12 @@ public class DevSandboxController {
         minorStudentJobs.sendRequireResponsibleReminder();
 
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/unlink-users")
+    public ResponseEntity<Void> runUnlinkUsersFromCustomer() {
+        customerJobs.unlinkUsersFromCustomer();
+
+        return ResponseEntity.ok().build();
     }
 }

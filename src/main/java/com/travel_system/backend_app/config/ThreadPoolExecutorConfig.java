@@ -317,7 +317,7 @@ public class ThreadPoolExecutorConfig {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
-        executor.setThreadNamePrefix("FCM-Static-Docs-Notification");
+        executor.setThreadNamePrefix("Static-Docs-Notification");
 
         executor.setCorePoolSize(CORE_POOL_SIZE);
         executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
@@ -339,7 +339,7 @@ public class ThreadPoolExecutorConfig {
 
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
-        executor.setThreadNamePrefix("FCM-Inactivity-Notification-");
+        executor.setThreadNamePrefix("Inactivity-Notification-");
 
         executor.setCorePoolSize(CORE_POOL_SIZE);
         executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
@@ -349,6 +349,55 @@ public class ThreadPoolExecutorConfig {
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
+        executor.initialize();
+
+        return executor;
+    }
+
+    @Bean(name = "sendCustomerChangeStatusEmailTaskExecutor")
+    public ThreadPoolTaskExecutor sendCustomerChangeStatusEmailExecutor () {
+        int MAXIMUM_QUEUE_CAPACITY = 20;
+        int KEEP_ALIVE_TIME_SECONDS = 30;
+        int CORE_POOL_SIZE = 1;
+        int MAXIMUM_POOL_SIZE = 2;
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+        executor.setThreadNamePrefix("Customer-Change-Status-Notification-");
+
+        executor.setCorePoolSize(CORE_POOL_SIZE);
+        executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
+        executor.setQueueCapacity(MAXIMUM_QUEUE_CAPACITY);
+        executor.setKeepAliveSeconds(KEEP_ALIVE_TIME_SECONDS);
+
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+//        executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
+        executor.initialize();
+
+        return executor;
+    }
+
+    @Bean(name = "closeRabbitMQConnectionsTaskExecutor")
+    public ThreadPoolTaskExecutor closeRabbitMQConnectionsExecutor () {
+        int MAXIMUM_QUEUE_CAPACITY = 20;
+        int KEEP_ALIVE_TIME_SECONDS = 30;
+        int CORE_POOL_SIZE = 1;
+        int MAXIMUM_POOL_SIZE = 2;
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+        executor.setThreadNamePrefix("Close-RabbitMQ-Connections-Notification-");
+
+        executor.setCorePoolSize(CORE_POOL_SIZE);
+        executor.setMaxPoolSize(MAXIMUM_POOL_SIZE);
+        executor.setQueueCapacity(MAXIMUM_QUEUE_CAPACITY);
+        executor.setKeepAliveSeconds(KEEP_ALIVE_TIME_SECONDS);
+        executor.setAllowCoreThreadTimeOut(true); // faz a thread morrer dps do keep alive ao invés de ficar parada
+
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+//        executor.setAwaitTerminationSeconds(40); // tempo que o spring espera até a execução das tarefas
         executor.initialize();
 
         return executor;

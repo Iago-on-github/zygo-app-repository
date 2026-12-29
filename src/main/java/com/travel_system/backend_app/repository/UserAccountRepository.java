@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.Instant;
 import java.util.*;
@@ -95,4 +96,15 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
         SELECT user_account_id FROM administrator_table WHERE telephone = :phone AND user_account_id IS NOT NULL        
                 """, nativeQuery = true)
     List<UUID> findUserProfileByTelephone(@Param("phone") String phone);
+
+    @Query(value = """
+        SELECT user_account_id FROM student_table WHERE customer_id = :customerId AND user_account_id IS NOT NULL 
+                UNION ALL
+        SELECT user_account_id FROM driver_table WHERE customer_id = :customerId AND user_account_id IS NOT NULL 
+                UNION ALL
+        SELECT user_account_id FROM responsible_adult_table WHERE customer_id = :customerId AND user_account_id IS NOT NULL 
+                UNION ALL       
+        SELECT user_account_id FROM administrator_table WHERE customer_id = :customerId AND user_account_id IS NOT NULL        
+                """, nativeQuery = true)
+    List<UUID> findAllUserProfileByCustomerId(@RequestParam("customerId") UUID customerId);
 }

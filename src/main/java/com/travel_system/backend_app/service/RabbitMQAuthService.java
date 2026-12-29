@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.guards.CustomerAccessGuard;
 import com.travel_system.backend_app.repository.RefreshTokenRepository;
 import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.infrastructure.TenantContext;
@@ -25,6 +26,8 @@ public class RabbitMQAuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final TravelService travelService;
 
+    private final CustomerAccessGuard customerAccessGuard;
+
     private final RefreshTokenRepository refreshTokenRepository;
     private final StudentRepository studentRepository;
     private final DriverRepository driverRepository;
@@ -37,9 +40,10 @@ public class RabbitMQAuthService {
 
     private final Logger log = LoggerFactory.getLogger(RabbitMQAuthService.class);
 
-    public RabbitMQAuthService(JwtTokenProvider jwtTokenProvider, TravelService travelService, RefreshTokenRepository refreshTokenRepository, StudentRepository studentRepository, DriverRepository driverRepository, UserAccountRepository userAccountRepository) {
+    public RabbitMQAuthService(JwtTokenProvider jwtTokenProvider, TravelService travelService, CustomerAccessGuard customerAccessGuard, RefreshTokenRepository refreshTokenRepository, StudentRepository studentRepository, DriverRepository driverRepository, UserAccountRepository userAccountRepository) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.travelService = travelService;
+        this.customerAccessGuard = customerAccessGuard;
         this.refreshTokenRepository = refreshTokenRepository;
         this.studentRepository = studentRepository;
         this.driverRepository = driverRepository;
@@ -57,6 +61,9 @@ public class RabbitMQAuthService {
         // validação de users (student/driver)
         try {
             AccessTokenClaims accessTokenClaims = jwtTokenProvider.decodeAccess(password);
+
+            // verifica a integridade do customer
+            customerAccessGuard.assertActive(accessTokenClaims.customerId());
 
             // valida session ativa
             boolean isSessionActive = refreshTokenRepository.existsByFamilyIdAndRevokedAtIsNull(accessTokenClaims.sessionId());

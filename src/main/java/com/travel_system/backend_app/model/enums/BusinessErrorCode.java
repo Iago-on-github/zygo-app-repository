@@ -15,7 +15,9 @@ public enum BusinessErrorCode {
     ENTITY_HAS_NO_BIRTHDATE(HttpStatus.BAD_REQUEST, "Você não possui data de nascimento definida, não é possível prosseguir"),
     DRIVER_HAS_TRIP_IN_PROGRESS(HttpStatus.CONFLICT, "Motorista possui uma viagem em andamento, não é possível prosseguir."),
     RESOURCE_ALREADY_LINKED(HttpStatus.CONFLICT, "Este componente já está vinculado ao componente informado da requisição."),
-    RESOURCE_LINK_LIMIT_REACHED(HttpStatus.CONFLICT, "Este recurso já atingiu o limite de vínculos permitidos e não pode receber um novo vínculo.");
+    RESOURCE_LINK_LIMIT_REACHED(HttpStatus.CONFLICT, "Este recurso já atingiu o limite de vínculos permitidos e não pode receber um novo vínculo."),
+    DUPLICATE_CUSTOMER_PLAN(HttpStatus.CONFLICT, "O Customer já possui o plano informado. Para prosseguir, selecione um plano diferente do atual."),
+    CUSTOMER_DEACTIVATED(HttpStatus.CONFLICT, "O Customer no qual você fazia parte foi desativado. Para mais informaçoes, entre em contato.");
 
 
     private final HttpStatus httpStatus;

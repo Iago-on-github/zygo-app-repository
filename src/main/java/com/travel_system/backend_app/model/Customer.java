@@ -41,6 +41,8 @@ public class Customer {
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "address_id")
     private Address address;
+    private Instant deactivatedAt;
+    private Instant usersUnlinkedAt;
 
     /*
     * dados de configurações para requerimento/exibição/visualização de determinadas funcionalidades
@@ -88,7 +90,7 @@ public class Customer {
     public Customer() {
     }
 
-    public Customer(UUID id, String name, String slug, String legalName, String cnpj, String contactEmail, String contactTelephone, GeneralStatus status, City city, ClientSector clientSector, String logoUrl, Address address, boolean healthDeclarationRequestEnabled, boolean requireResponsibleForMinor, LocalDate requireResponsibleForMinorSince, int registrationGracePeriodDays, int registrationRenewalWindowDays, int registrationBlockWarningDays, CustomerPlan plan, Set<Shift> shifts, Set<DayOfWeek> operatingDays, String timeZone, boolean timeZoneConfirmed, Instant createdAt, Instant updatedAt) {
+    public Customer(UUID id, String name, String slug, String legalName, String cnpj, String contactEmail, String contactTelephone, GeneralStatus status, City city, ClientSector clientSector, String logoUrl, Address address, Instant deactivatedAt, Instant usersUnlinkedAt, boolean healthDeclarationRequestEnabled, boolean requireResponsibleForMinor, LocalDate requireResponsibleForMinorSince, int registrationGracePeriodDays, int registrationRenewalWindowDays, int registrationBlockWarningDays, CustomerPlan plan, Set<Shift> shifts, Set<DayOfWeek> operatingDays, String timeZone, boolean timeZoneConfirmed, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.name = name;
         this.slug = slug;
@@ -101,6 +103,8 @@ public class Customer {
         this.clientSector = clientSector;
         this.logoUrl = logoUrl;
         this.address = address;
+        this.deactivatedAt = deactivatedAt;
+        this.usersUnlinkedAt = usersUnlinkedAt;
         this.healthDeclarationRequestEnabled = healthDeclarationRequestEnabled;
         this.requireResponsibleForMinor = requireResponsibleForMinor;
         this.requireResponsibleForMinorSince = requireResponsibleForMinorSince;
@@ -210,6 +214,22 @@ public class Customer {
 
     public void setAddress(Address address) {
         this.address = address;
+    }
+
+    public Instant getUsersUnlinkedAt() {
+        return usersUnlinkedAt;
+    }
+
+    public void setUsersUnlinkedAt(Instant usersUnlinkedAt) {
+        this.usersUnlinkedAt = usersUnlinkedAt;
+    }
+
+    public Instant getDeactivatedAt() {
+        return deactivatedAt;
+    }
+
+    public void setDeactivatedAt(Instant deactivatedAt) {
+        this.deactivatedAt = deactivatedAt;
     }
 
     public boolean isHealthDeclarationRequestEnabled() {

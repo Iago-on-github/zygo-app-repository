@@ -50,4 +50,8 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     @Query("SELECT i FROM Invitation i WHERE i.invitedBy = :invitedByUserAccountId  AND i.invitationStatus = :status")
     List<Invitation> findAllByInvitedByAndInvitationStatus(@Param("invitedByUserAccountId") UUID invitedByUserAccountId, @Param("status") InvitationStatus status);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Invitation inv SET inv.invitationStatus = 'REVOKED', inv.respondedAt = :now WHERE inv.customerId = :customerId AND inv.invitationStatus = 'PENDING'")
+    int revokeAllPendingInvitationsByCustomer(@Param("customerId") UUID customerId, @Param("now") Instant now);
 }

@@ -11,11 +11,11 @@ public interface CustomerRequestMapper {
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "name", source = "name")
-    @Mapping(target = "slug", source = "slug")
+    @Mapping(target = "slug", ignore = true)
     @Mapping(target = "legalName", source = "legalName")
-    @Mapping(target = "cnpj", source = "cnpj")
-    @Mapping(target = "contactEmail", source = "contactEmail")
-    @Mapping(target = "contactTelephone", source = "contactTelephone")
+    @Mapping(target = "cnpj", ignore = true)
+    @Mapping(target = "contactEmail", ignore = true)
+    @Mapping(target = "contactTelephone", ignore = true)
     @Mapping(target = "clientSector", source = "clientSector")
     @Mapping(target = "address", source = "addressRequest")
     Customer toEntity(CustomerOperationDataRequestDTO customerOperationDataRequestDTO);

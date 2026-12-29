@@ -52,7 +52,7 @@ public class AdministratorLeaveCustomerStrategy implements LeaveCustomerStrategy
 
     @Override
     public void unlinkFromCustomer(UserAccount account) {
-        Administrator admin = findAdmin();
+        Administrator admin = findAdmin(account.getEmail());
         Instant now = customerTimeService.instant();
 
         // convites pendentes enviados por este admin deixam de valer
@@ -70,7 +70,7 @@ public class AdministratorLeaveCustomerStrategy implements LeaveCustomerStrategy
         admin.setAddress(null);
     }
 
-    private Administrator findAdmin() {
-        return administratorRepository.findByEmail(getAuthenticatedUserEmail()).orElseThrow(() -> new AccessDeniedException("Administrator não encontrado"));
+    private Administrator findAdmin(String email) {
+        return administratorRepository.findByEmail(email).orElseThrow(() -> new AccessDeniedException("Administrator não encontrado pelo email: " + email));
     }
 }

@@ -133,4 +133,7 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
     String findEmailById(@Param("driverId") UUID driverId);
 
     boolean existsByIdAndUserAccountIdAndStatus(UUID profileId, UUID userAccountId, GeneralStatus generalStatus);
+
+    @Query("SELECT d.id FROM Driver d WHERE d.customerId = :customerId")
+    List<UUID> findAllByCustomerId(@Param("customerId") UUID customerId);
 }

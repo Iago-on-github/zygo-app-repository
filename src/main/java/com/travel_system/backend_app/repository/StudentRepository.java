@@ -220,4 +220,7 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
     List<StudentResponsibleRequirementView> findResponsibleRequirementCandidates(@Param("minorBirthDate") LocalDate minorBirthDate);
 
     boolean existsByIdAndUserAccountIdAndStatus(UUID profileId, UUID userAccountId, GeneralStatus generalStatus);
+
+    @Query("SELECT s.id FROM Student s WHERE s.customerId = :customerId")
+    List<UUID> findAllByCustomerId(@Param("customerId") UUID customerId);
 }

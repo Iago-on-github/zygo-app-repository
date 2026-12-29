@@ -3,6 +3,7 @@ package com.travel_system.backend_app.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel_system.backend_app.guards.CustomerAccessGuard;
 import com.travel_system.backend_app.security.JwtTokenProvider;
 import com.travel_system.backend_app.config.constants.GlobalAppConstants;
 import com.travel_system.backend_app.events.ClearRestrictionCacheEvent;
@@ -57,6 +58,8 @@ public class InvitationService {
     private final AdministratorRepository administratorRepository;
     private final CustomerRepository customerRepository;
 
+    private final CustomerAccessGuard customerAccessGuard;
+
     private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
     private final InstitutionService institutionService;
@@ -69,11 +72,12 @@ public class InvitationService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public InvitationService(InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, CustomerRepository customerRepository, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, InstitutionService institutionService, PermissionsService permissionsService, JwtTokenProvider jwtTokenProvider, InvitationResponseMapper invitationResponseMapper, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
+    public InvitationService(InvitationRepository invitationRepository, UserAccountRepository userAccountRepository, AdministratorRepository administratorRepository, CustomerRepository customerRepository, CustomerAccessGuard customerAccessGuard, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, InstitutionService institutionService, PermissionsService permissionsService, JwtTokenProvider jwtTokenProvider, InvitationResponseMapper invitationResponseMapper, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
         this.invitationRepository = invitationRepository;
         this.userAccountRepository = userAccountRepository;
         this.administratorRepository = administratorRepository;
         this.customerRepository = customerRepository;
+        this.customerAccessGuard = customerAccessGuard;
         this.refreshTokenService = refreshTokenService;
         this.customerTimeService = customerTimeService;
         this.institutionService = institutionService;
@@ -241,6 +245,9 @@ public class InvitationService {
         // convite do próprio usuário, ignorando o filtro de tenant (TenantContext vazio)
         Invitation invitation = invitationRepository.findByIdAndInvitedUserAccountIdIgnoringTenant(invitationId, userAccount.getId())
                 .orElseThrow(() -> new InvitationNotFoundException("Convite não encontrado"));
+
+        // validação de integridade do customer
+        customerAccessGuard.assertActive(invitation.getCustomerId());
 
         // validações
         if (!invitation.isPending()) {

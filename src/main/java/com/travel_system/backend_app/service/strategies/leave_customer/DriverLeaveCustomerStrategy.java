@@ -54,7 +54,7 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     @Override
     public void validateLeave(UserAccount account) {
-        Driver driver = findDriver(account);
+        Driver driver = findDriver(account.getEmail());
 
         if (travelRepository.existsByDriverIdAndTravelStatusIn(driver.getId(), BLOCKING_STATUSES)) {
             throw new ResourceInUseException("Não é possível sair do espaço: você possui viagem agendada, pendente ou em andamento.");
@@ -63,7 +63,7 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     @Override
     public void unlinkFromCustomer(UserAccount account) {
-        Driver driver = findDriver(account);
+        Driver driver = findDriver(account.getEmail());
         Cnh cnh = driver.getCnh();
 
         healthDataCleanupService.deleteAllByOwner(new OwnerBuilt(OwnerType.DRIVER, driver.getId()));
@@ -92,7 +92,7 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     }
 
-    private Driver findDriver(UserAccount account) {
-        return driverRepository.findByUserAccountId(account.getId()).orElseThrow(() -> new AccessDeniedException("Motorista não encontrado"));
+    private Driver findDriver(String email) {
+        return driverRepository.findByEmail(email).orElseThrow(() -> new AccessDeniedException("Motorista não encontrado pelo email: " + email));
     }
 }

@@ -8,4 +8,6 @@ public enum TokenRevokedReason {
     REUSE_DETECTED,
     PASSWORD_CHANGED,
     ACCOUNT_ANONYMIZED,
+    CUSTOMER_DEACTIVATE,
+    CUSTOMER_LEAVE
 }

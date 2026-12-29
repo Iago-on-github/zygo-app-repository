@@ -2,10 +2,7 @@ package com.travel_system.backend_app.controller;
 
 import com.travel_system.backend_app.annotations.RateLimited;
 import com.travel_system.backend_app.annotations.RequireAccess;
-import com.travel_system.backend_app.model.dtos.request.ChangeCustomerPlanPayload;
-import com.travel_system.backend_app.model.dtos.request.CustomerOperationDataRequestDTO;
-import com.travel_system.backend_app.model.dtos.request.CustomerUpdateDTO;
-import com.travel_system.backend_app.model.dtos.request.UpdateStatusDTO;
+import com.travel_system.backend_app.model.dtos.request.*;
 import com.travel_system.backend_app.model.dtos.response.CustomerOperationDataResponseDTO;
 import com.travel_system.backend_app.model.dtos.security.SensitiveOperationResponseDTO;
 import com.travel_system.backend_app.model.enums.*;
@@ -79,10 +76,16 @@ public class PlatformCustomerController {
         return ResponseEntity.ok().body(customerService.updateCustomerPlan(payload));
     }
 
-    @PatchMapping("/{customerId}/delete")
-    public ResponseEntity<Void> updateCustomerStatus(@PathVariable UUID customerId, @Valid @RequestBody UpdateStatusDTO dto) {
-        customerService.updateCustomerStatus(customerId, dto);
-
-        return ResponseEntity.noContent().build();
+    @RateLimited(RateLimitPolicy.SENSITIVE_OPERATION)
+    @PatchMapping("/request/activate")
+    public ResponseEntity<SensitiveOperationResponseDTO> requestCustomerActivation(@Valid @RequestBody CustomerChangeStatusDTO dto) {
+        return ResponseEntity.ok(customerService.requestCustomerActivation(dto));
     }
+
+    @RateLimited(RateLimitPolicy.SENSITIVE_OPERATION)
+    @PatchMapping("/request/deactivate")
+    public ResponseEntity<SensitiveOperationResponseDTO> requestCustomerDeactivation(@Valid @RequestBody CustomerChangeStatusDTO dto) {
+        return ResponseEntity.ok(customerService.requestCustomerDeactivation(dto));
+    }
+
 }
