@@ -29,22 +29,16 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
     private final CityRepository cityRepository;
-    private final UserAccountRepository userAccountRepository;
-    private final PlatformAdministratorRepository platformAdministratorRepository;
 
-    private final RefreshTokenService refreshTokenService;
     private final SetupAuthenticationService setupAuthenticationService;
     private final SensitiveOperationService sensitiveOperationService;
 
     private final CustomerResponseMapper customerResponseMapper;
     private final CustomerRequestMapper customerRequestMapper;
 
-    public CustomerService(CustomerRepository customerRepository, CityRepository cityRepository, UserAccountRepository userAccountRepository, PlatformAdministratorRepository platformAdministratorRepository, RefreshTokenService refreshTokenService, SetupAuthenticationService setupAuthenticationService, SensitiveOperationService sensitiveOperationService, CustomerResponseMapper customerResponseMapper, CustomerRequestMapper customerRequestMapper) {
+    public CustomerService(CustomerRepository customerRepository, CityRepository cityRepository, SetupAuthenticationService setupAuthenticationService, SensitiveOperationService sensitiveOperationService, CustomerResponseMapper customerResponseMapper, CustomerRequestMapper customerRequestMapper) {
         this.customerRepository = customerRepository;
         this.cityRepository = cityRepository;
-        this.userAccountRepository = userAccountRepository;
-        this.platformAdministratorRepository = platformAdministratorRepository;
-        this.refreshTokenService = refreshTokenService;
         this.setupAuthenticationService = setupAuthenticationService;
         this.sensitiveOperationService = sensitiveOperationService;
         this.customerResponseMapper = customerResponseMapper;
@@ -78,7 +72,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public CustomerOperationDataResponseDTO findBySlug(String slug) {
-        Customer customer = customerRepository.findBySlug(slug)
+        Customer customer = customerRepository.findBySlug(normalizeSlugField(slug))
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         return customerResponseMapper.toDTO(customer);
@@ -284,7 +278,7 @@ public class CustomerService {
             throw new DuplicateResourceException("Customer com esse nome legal já existe no sistema");
         }
 
-        String normalizeEmail = dto.contactEmail() == null ? null : dto.contactEmail().toLowerCase(Locale.ROOT);
+        String normalizeEmail = dto.contactEmail() == null ? null : dto.contactEmail().toLowerCase(Locale.ROOT).trim();
         if (normalizeEmail != null && !normalizeEmail.equals(customer.getContactEmail())) {
             if (customerRepository.existsByContactEmailIgnoringTenant(normalizeEmail)) {
                 throw new DuplicateResourceException("Customer com esse email de contato já existe no sistema");

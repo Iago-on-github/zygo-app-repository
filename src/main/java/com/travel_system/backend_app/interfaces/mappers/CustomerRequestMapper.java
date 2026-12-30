@@ -21,7 +21,7 @@ public interface CustomerRequestMapper {
     Customer toEntity(CustomerOperationDataRequestDTO customerOperationDataRequestDTO);
 
     @Mapping(target = "name", source = "name")
-    @Mapping(target = "slug", source = "slug")
+    @Mapping(target = "slug", ignore = true)
     @Mapping(target = "legalName", source = "legalName")
     @Mapping(target = "contactEmail", ignore = true)
     @Mapping(target = "contactTelephone", ignore = true)

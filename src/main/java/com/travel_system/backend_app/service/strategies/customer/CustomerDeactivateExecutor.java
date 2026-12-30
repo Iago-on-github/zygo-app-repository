@@ -81,7 +81,7 @@ public class CustomerDeactivateExecutor implements SensitiveOperationExecutorStr
         }
 
         // busca com lock
-        Customer customer = customerRepository.findByCnpj(customerChangeStatusDTO.cnpj())
+        Customer customer = customerRepository.findByCnpj(normalizeField(customerChangeStatusDTO.cnpj()))
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         customer.setStatus(GeneralStatus.INACTIVE);
@@ -114,4 +114,9 @@ public class CustomerDeactivateExecutor implements SensitiveOperationExecutorStr
     private Instant instant() {
         return customerTimeService.instant();
     }
+
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
 }

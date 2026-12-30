@@ -44,7 +44,7 @@ public class ChangeCustomerPlanExecutor implements SensitiveOperationExecutorStr
             throw new IllegalArgumentException("Ocorreu um erro duante a mudança de plano para o Customer");
         }
 
-        Customer customer = customerRepository.findByCnpj(changeCustomerPlanPayload.cnpj())
+        Customer customer = customerRepository.findByCnpj(normalizeField(changeCustomerPlanPayload.cnpj()))
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         CustomerPlan newCustomerPlan = changeCustomerPlanPayload.newPlan();
@@ -55,4 +55,9 @@ public class ChangeCustomerPlanExecutor implements SensitiveOperationExecutorStr
 
         customerRepository.save(customer);
     }
+
+    private String normalizeField(String field) {
+        return field == null ? null : field.replaceAll("\\D", "");
+    }
+
 }
