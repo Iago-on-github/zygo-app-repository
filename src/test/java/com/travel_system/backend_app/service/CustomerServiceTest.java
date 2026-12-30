@@ -1329,6 +1329,25 @@ class CustomerServiceTest {
             }
 
             @Test
+            @DisplayName("deve lançar exception quando o novo plano for menor que o atual")
+            void shouldThrowPlanDowngradeNotAllowedWhenNewPlanIsLower() {
+                customer.setPlan(CustomerPlan.ULTIMATE);
+
+                ChangeCustomerPlanPayload dto = new ChangeCustomerPlanPayload(customer.getCnpj(), CustomerPlan.PRO);
+
+                when(customerRepository.findByCnpj(dto.cnpj())).thenReturn(Optional.of(customer));
+
+                BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> customerService.updateCustomerPlan(dto));
+
+                assertEquals(BusinessErrorCode.PLAN_DOWNGRADE_NOT_ALLOWED, ex.getErrorCode());
+
+                verifyNoMoreInteractions(customerRepository);
+
+                // a permissão não é consumida à toa
+                verifyNoInteractions(setupAuthenticationService, sensitiveOperationService);
+            }
+
+            @Test
             @DisplayName("deve propagar a exception e não criar a operação quando o user não tiver a permissão sensível")
             void shouldPropagateExceptionWhenSensitivePermissionIsMissing() {
                 ReauthenticationRequiredException permissionError = new ReauthenticationRequiredException("AUTHENTICATED REQUIRED");

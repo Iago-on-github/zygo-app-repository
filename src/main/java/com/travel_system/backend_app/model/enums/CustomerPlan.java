@@ -1,5 +1,16 @@
 package com.travel_system.backend_app.model.enums;
 
+import com.travel_system.backend_app.exceptions.BusinessRuleException;
+import com.travel_system.backend_app.exceptions.DomainValidationException;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static com.travel_system.backend_app.model.enums.BusinessErrorCode.DUPLICATE_CUSTOMER_PLAN;
+import static com.travel_system.backend_app.model.enums.BusinessErrorCode.PLAN_DOWNGRADE_NOT_ALLOWED;
+
 public enum CustomerPlan {
     LITE(150, 2, 4, 4, 8, 1, 6, 6, 1, 15, 3),
     PRO(350, 3, 6, 6, 15, 3, 10, 30, 1, 25, 5),
@@ -48,6 +59,37 @@ public enum CustomerPlan {
         this.maxStudentsPerResponsible = maxStudentsPerResponsible;
         this.maxPendingInvitations = maxPendingInvitations;
         this.maxHealthDocumentsPerOwner = maxHealthDocumentsPerOwner;
+    }
+
+    /*
+    * realiza a validação do novo plano do customer para com o atual
+    *
+    * - lança exception quando o novo plano é igual ao atual
+    * - lança exception quando o novo plano é MENOR do que o atual
+    * */
+    public void validateChangeTo(CustomerPlan requested) {
+        if (requested == null) throw new DomainValidationException("O novo plano é obrigatório");
+
+        if (requested == this) throw new BusinessRuleException(DUPLICATE_CUSTOMER_PLAN, buildErrDetailsMap(requested));
+
+        if (requested.ordinal() < this.ordinal()) throw new BusinessRuleException(PLAN_DOWNGRADE_NOT_ALLOWED, buildErrDetailsMap(requested));
+    }
+
+    private Map<String, Object> buildErrDetailsMap(CustomerPlan requested) {
+        Map<String, Object> errDetails = new HashMap<>();
+
+        List<CustomerPlan> allowedPlans = new ArrayList<>();
+        if (this == LITE) {
+            allowedPlans = List.of(PRO, ULTIMATE);
+        } else if (this == PRO) {
+            allowedPlans = List.of(ULTIMATE);
+        }
+
+        errDetails.put("currentPlan", this);
+        errDetails.put("requestedPlan", requested);
+        errDetails.put("allowedPlans", allowedPlans.isEmpty() ? "Você está no plano máximo e não pode realizar um downgrade manual." : allowedPlans);
+
+        return errDetails;
     }
 
     public int getMaxStudents() {

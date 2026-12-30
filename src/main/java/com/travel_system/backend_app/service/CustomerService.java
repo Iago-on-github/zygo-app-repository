@@ -164,9 +164,7 @@ public class CustomerService {
             throw new CustomerInactiveException("Não é possível modificar o plano de um customer inativo no sistema");
         }
 
-        if (customer.getPlan().equals(dto.newPlan())) {
-            throw new BusinessRuleException(DUPLICATE_CUSTOMER_PLAN, Map.of());
-        }
+        customer.getPlan().validateChangeTo(dto.newPlan());
 
         // operação sensível
         String email = getAuthenticatedUserEmail().toLowerCase(Locale.ROOT).trim();
