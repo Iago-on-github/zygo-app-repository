@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Modifying
     @Query("UPDATE RefreshToken r SET r.revokedAt = :now, r.tokenRevokedReason = :reason WHERE r.userAccountId = :userAccountId AND r.revokedAt IS NULL")
     int revokeAllActiveByUser(UUID userAccountId, TokenRevokedReason reason, Instant now);
+
+    @Modifying
+    @Query("UPDATE RefreshToken r SET r.revokedAt = :now, r.tokenRevokedReason = :reason WHERE r.userAccountId IN :userIds AND r.revokedAt IS NULL")
+    int revokeAllActiveByUsers(List<UUID> userIds, TokenRevokedReason reason, Instant now);
 
     @Modifying
     @Query("DELETE FROM RefreshToken r WHERE r.expiresAt < :now")
