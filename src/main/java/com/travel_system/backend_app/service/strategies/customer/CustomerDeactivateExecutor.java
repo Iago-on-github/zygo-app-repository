@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel_system.backend_app.events.CloseOpenRabbitMQConnectionsEvent;
 import com.travel_system.backend_app.events.CustomerDeactivatedEvent;
+import com.travel_system.backend_app.exceptions.CustomerInactiveException;
 import com.travel_system.backend_app.exceptions.CustomerNotFoundException;
 import com.travel_system.backend_app.exceptions.PayloadNotFoundException;
 import com.travel_system.backend_app.interfaces.SensitiveOperationExecutorStrategy;
@@ -35,8 +36,8 @@ public class CustomerDeactivateExecutor implements SensitiveOperationExecutorStr
     private final InvitationRepository invitationRepository;
     private final DriverRepository driverRepository;
     private final StudentRepository studentRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
-    private final RefreshTokenService refreshTokenService;
     private final CustomerTimeService customerTimeService;
     private final ObjectMapper objectMapper;
 
@@ -48,13 +49,13 @@ public class CustomerDeactivateExecutor implements SensitiveOperationExecutorStr
     @Value("${customer.deactivation-grace-period}")
     private Duration deactivationGracePeriod;
 
-    public CustomerDeactivateExecutor(CustomerRepository customerRepository, UserAccountRepository userAccountRepository, InvitationRepository invitationRepository, DriverRepository driverRepository, StudentRepository studentRepository, RefreshTokenService refreshTokenService, CustomerTimeService customerTimeService, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
+    public CustomerDeactivateExecutor(CustomerRepository customerRepository, UserAccountRepository userAccountRepository, InvitationRepository invitationRepository, DriverRepository driverRepository, StudentRepository studentRepository, RefreshTokenRepository refreshTokenRepository, CustomerTimeService customerTimeService, ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
         this.customerRepository = customerRepository;
         this.userAccountRepository = userAccountRepository;
         this.invitationRepository = invitationRepository;
         this.driverRepository = driverRepository;
         this.studentRepository = studentRepository;
-        this.refreshTokenService = refreshTokenService;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.customerTimeService = customerTimeService;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
@@ -77,27 +78,31 @@ public class CustomerDeactivateExecutor implements SensitiveOperationExecutorStr
         try {
             customerChangeStatusDTO = objectMapper.readValue(payload, CustomerChangeStatusDTO.class);
         } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("Ocorreu um erro durante a desativação do Customer");
+            throw new IllegalArgumentException("Ocorreu um erro durante a desativação do Customer", e);
         }
 
         // busca com lock
         Customer customer = customerRepository.findByCnpj(normalizeField(customerChangeStatusDTO.cnpj()))
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
+        if (customer.getStatus() == GeneralStatus.INACTIVE) {
+            throw new CustomerInactiveException("Não é possível prosseguir, o customer informado já está inativo.");
+        }
+
+        Instant now = instant();
+
         customer.setStatus(GeneralStatus.INACTIVE);
-        customer.setDeactivatedAt(instant());
+        customer.setDeactivatedAt(now);
         customer.setUsersUnlinkedAt(null); // os usuáros não são desvinculados de forma instantânea
 
         // busca os users IDs
         List<UUID> userAccountIds = userAccountRepository.findAllUserProfileByCustomerId(customer.getId());
 
-        for (UUID userAccountId : userAccountIds) {
-            // revoga as sessions atuais
-            refreshTokenService.revokeAllForUser(userAccountId, TokenRevokedReason.CUSTOMER_DEACTIVATE);
-        }
+        // revoga as sessions atuais
+        refreshTokenRepository.revokeAllActiveByUsers(userAccountIds, TokenRevokedReason.CUSTOMER_DEACTIVATE, now);
 
         // revoga os convites pendentes
-        int countAffectedRows = invitationRepository.revokeAllPendingInvitationsByCustomer(customer.getId(), instant());
+        invitationRepository.revokeAllPendingInvitationsByCustomer(customer.getId(), now);
 
         Instant usersUnlinkAt = customer.getDeactivatedAt().plus(deactivationGracePeriod);
 
