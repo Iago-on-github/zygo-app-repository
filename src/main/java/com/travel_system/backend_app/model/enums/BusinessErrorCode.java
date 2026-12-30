@@ -17,6 +17,7 @@ public enum BusinessErrorCode {
     RESOURCE_ALREADY_LINKED(HttpStatus.CONFLICT, "Este componente já está vinculado ao componente informado da requisição."),
     RESOURCE_LINK_LIMIT_REACHED(HttpStatus.CONFLICT, "Este recurso já atingiu o limite de vínculos permitidos e não pode receber um novo vínculo."),
     DUPLICATE_CUSTOMER_PLAN(HttpStatus.CONFLICT, "O Customer já possui o plano informado. Para prosseguir, selecione um plano diferente do atual."),
+    PLAN_DOWNGRADE_NOT_ALLOWED(HttpStatus.CONFLICT, "O plano requisitado é menor do que o plano atual."),
     CUSTOMER_DEACTIVATED(HttpStatus.CONFLICT, "O Customer no qual você fazia parte foi desativado. Para mais informaçoes, entre em contato.");
 
 
