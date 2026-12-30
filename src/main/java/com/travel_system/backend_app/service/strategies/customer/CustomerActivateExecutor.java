@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel_system.backend_app.events.CustomerActivateEvent;
 import com.travel_system.backend_app.exceptions.CustomerNotFoundException;
+import com.travel_system.backend_app.exceptions.DomainValidationException;
 import com.travel_system.backend_app.exceptions.PayloadNotFoundException;
 import com.travel_system.backend_app.interfaces.SensitiveOperationExecutorStrategy;
 import com.travel_system.backend_app.model.Customer;
@@ -57,7 +58,7 @@ public class CustomerActivateExecutor implements SensitiveOperationExecutorStrat
         try {
             customerChangeStatusDTO = objectMapper.readValue(payload, CustomerChangeStatusDTO.class);
         } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("Ocorreu um erro durante a re-ativação do Customer: " + e.getMessage());
+            throw new IllegalArgumentException("Ocorreu um erro durante a re-ativação do Customer: ", e);
         }
 
         // realiza a busca do customer novamente com lock
@@ -65,8 +66,13 @@ public class CustomerActivateExecutor implements SensitiveOperationExecutorStrat
                 .orElseThrow(() -> new CustomerNotFoundException("Customer não encontrado"));
 
         if (customer.getStatus() == GeneralStatus.ACTIVE) {
-            return;
+            throw new DomainValidationException("Não é possível prosseguir, o customer já está ativo");
         }
+
+        if (customer.getCity() == null) {
+            throw new DomainValidationException("O Customer precisa obrigatoriamente de uma city vinculada");
+        }
+
 
         // depois dos 7d, onde já não há mais nenhum usuário vínculado apenas reativa e manda email para o contato principal do customer
         if (customer.getUsersUnlinkedAt() != null) {
