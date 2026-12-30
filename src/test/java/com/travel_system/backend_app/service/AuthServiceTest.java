@@ -3,11 +3,13 @@ package com.travel_system.backend_app.service;
 import com.google.firebase.auth.multitenancy.Tenant;
 import com.travel_system.backend_app.events.send_emails.EmailVerificationRequestedEvent;
 import com.travel_system.backend_app.exceptions.*;
+import com.travel_system.backend_app.guards.CustomerAccessGuard;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.model.EmailVerificationToken;
 import com.travel_system.backend_app.model.Permissions;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.security.*;
+import com.travel_system.backend_app.model.enums.BusinessErrorCode;
 import com.travel_system.backend_app.model.enums.Channel;
 import com.travel_system.backend_app.model.enums.TokenRevokedReason;
 import com.travel_system.backend_app.model.enums.UserAccountType;
@@ -50,6 +52,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -117,6 +120,9 @@ class AuthServiceTest {
     private UserActivityService userActivityService;
     @Mock
     private PasswordRecoveryService passwordRecoveryService;
+
+    @Mock
+    private CustomerAccessGuard customerAccessGuard;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -654,6 +660,7 @@ class AuthServiceTest {
 
                 verify(userAccountRepository, times(1)).findUserByEmail(loginRequestDTO.email());
                 verify(userProfileResolver, times(1)).resolveCustomerId(userAccount);
+                verify(customerAccessGuard, times(1)).assertActive(getCurrentTenant());
                 verify(refreshTokenService, times(1)).startSession(userAccount.getId());
                 verify(jwtTokenProvider, times(1)).issueTokens(userAccount.getId(), userAccount.getRoles(), getCurrentTenant(), refreshSession);
             }
@@ -701,6 +708,7 @@ class AuthServiceTest {
             @Test
             @DisplayName("deve abrir a sessão e emitir os tokens com customer id null quando não houver customerId")
             void shouldIssueTokensWithNullCustomerIdWhenUserHasNoCustomer() {
+                userAccount.setUserAccountType(UserAccountType.UNASSIGNED);
                 userAccount.getPermissions().add(new Permissions("ROLE_UNASSIGNED"));
 
                 when(userAccountRepository.findUserByEmail(loginRequestDTO.email())).thenReturn(userAccount);
@@ -712,6 +720,9 @@ class AuthServiceTest {
 
                 verify(refreshTokenService, times(1)).startSession(userAccount.getId());
                 verify(jwtTokenProvider, times(1)).issueTokens(userAccount.getId(), List.of("ROLE_UNASSIGNED"), null, refreshSession);
+
+                // conta sem customer não passa pela verificação de customer ativo
+                verifyNoInteractions(customerAccessGuard);
             }
 
             @Test
@@ -829,6 +840,26 @@ class AuthServiceTest {
                 // nenhuma atividade registrada, sessão aberta ou token emitido
                 verifyNoInteractions(userProfileResolver, userActivityService, refreshTokenService, jwtTokenProvider);
             }
+
+            @Test
+            @DisplayName("deve bloquear o login quando o customer do usuário estiver inativo")
+            void shouldThrowBusinessRuleExceptionWhenCustomerIsInactive() {
+                BusinessRuleException customerDeactivated = new BusinessRuleException(BusinessErrorCode.CUSTOMER_DEACTIVATED, Map.of());
+
+                when(userAccountRepository.findUserByEmail(loginRequestDTO.email())).thenReturn(userAccount);
+                when(userProfileResolver.resolveCustomerId(userAccount)).thenReturn(getCurrentTenant());
+                doThrow(customerDeactivated).when(customerAccessGuard).assertActive(getCurrentTenant());
+
+                BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> authService.signing(loginRequestDTO));
+
+                assertSame(customerDeactivated, ex);
+
+                verify(authenticationManager, times(1)).authenticate(any());
+                verify(customerAccessGuard, times(1)).assertActive(getCurrentTenant());
+
+                // nenhuma atividade registrada, sessão aberta ou token emitido
+                verifyNoInteractions(userActivityService, refreshTokenService, jwtTokenProvider);
+            }
             
         }
     }
@@ -893,6 +924,7 @@ class AuthServiceTest {
             verify(jwtTokenProvider, times(1)).decodeRefresh(token);
             verify(userAccountRepository, times(1)).findById(userAccount.getId());
             verify(userProfileResolver, times(1)).resolveCustomerId(userAccount);
+            verify(customerAccessGuard, times(1)).assertActive(getCurrentTenant());
             verify(refreshTokenService, times(1)).rotate(refreshTokenClaims.jti(), refreshTokenClaims.sessionId(), refreshTokenClaims.userAccountId());
             verify(jwtTokenProvider, times(1)).issueTokens(userAccount.getId(), userAccount.getRoles(), getCurrentTenant(), refreshSession);
 
@@ -1011,6 +1043,28 @@ class AuthServiceTest {
             verifyNoMoreInteractions(jwtTokenProvider, userAccountRepository);
 
             verifyNoInteractions(userProfileResolver, refreshTokenService);
+        }
+
+        @Test
+        @DisplayName("deve bloquear o refresh quando o customer do usuário estiver inativo")
+        void shouldThrowBusinessRuleExceptionWhenCustomerIsInactive() {
+            BusinessRuleException customerDeactivated = new BusinessRuleException(BusinessErrorCode.CUSTOMER_DEACTIVATED, Map.of());
+
+            when(jwtTokenProvider.decodeRefresh(token)).thenReturn(refreshTokenClaims);
+            when(userAccountRepository.findById(refreshTokenClaims.userAccountId())).thenReturn(Optional.of(userAccount));
+            when(userProfileResolver.resolveCustomerId(userAccount)).thenReturn(getCurrentTenant());
+            doThrow(customerDeactivated).when(customerAccessGuard).assertActive(getCurrentTenant());
+
+            BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> authService.refreshToken(token));
+
+            assertSame(customerDeactivated, ex);
+
+            verify(jwtTokenProvider, times(1)).decodeRefresh(token);
+            verify(customerAccessGuard, times(1)).assertActive(getCurrentTenant());
+
+            // a sessão não é rotacionada e nenhum token novo é emitido
+            verifyNoInteractions(refreshTokenService);
+            verifyNoMoreInteractions(jwtTokenProvider);
         }
 
         @Test

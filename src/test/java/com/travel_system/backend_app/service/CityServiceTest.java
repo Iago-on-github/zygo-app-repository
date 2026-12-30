@@ -70,6 +70,8 @@ class CityServiceTest {
                 ClientSector.PRIVATE_CLIENT,
                 "https://cdn.exemplo.com/customers/universidade-centro.png",
                 null,
+                null,
+                null,
                 false,
                 true,
                 LocalDate.now().minusDays(30),

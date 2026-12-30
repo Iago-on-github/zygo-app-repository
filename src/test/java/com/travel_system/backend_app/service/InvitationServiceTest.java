@@ -8,6 +8,7 @@ import com.travel_system.backend_app.events.invitations.InvitationAcceptedEvent;
 import com.travel_system.backend_app.events.invitations.InvitationCreatedEvent;
 import com.travel_system.backend_app.events.invitations.InvitationDeclinedEvent;
 import com.travel_system.backend_app.exceptions.*;
+import com.travel_system.backend_app.guards.CustomerAccessGuard;
 import com.travel_system.backend_app.infrastructure.TenantContext;
 import com.travel_system.backend_app.interfaces.InvitationProfileData;
 import com.travel_system.backend_app.interfaces.ProfileCreator;
@@ -18,6 +19,7 @@ import com.travel_system.backend_app.model.dtos.invitation.MyInvitationResponseD
 import com.travel_system.backend_app.model.dtos.invitation.student.InstitutionCatalogResponseDTO;
 import com.travel_system.backend_app.model.dtos.invitation.student.StudentInvitationDTO;
 import com.travel_system.backend_app.model.dtos.response.InvitationResponseDTO;
+import com.travel_system.backend_app.model.enums.BusinessErrorCode;
 import com.travel_system.backend_app.model.enums.Shift;
 import com.travel_system.backend_app.model.enums.CustomerPlan;
 import com.travel_system.backend_app.model.enums.ClientSector;
@@ -62,6 +64,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -193,6 +196,8 @@ class InvitationServiceTest {
                 ClientSector.PUBLIC_CLIENT,
                 null,
                 customerAddress,
+                null,
+                null,
                 false,
                 true,
                 LocalDate.now().minusDays(30),
@@ -246,6 +251,9 @@ class InvitationServiceTest {
 
     @Mock
     private ProfileCreator creator;
+
+    @Mock
+    private CustomerAccessGuard customerAccessGuard;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -1313,6 +1321,7 @@ class InvitationServiceTest {
                 verify(customerTimeService, times(1)).instant();
                 verify(userAccountRepository, times(1)).findByEmailForUpdate(userAccount.getEmail());
                 verify(invitationRepository, times(1)).findByIdAndInvitedUserAccountIdIgnoringTenant(invitation.getId(), userAccount.getId());
+                verify(customerAccessGuard, times(1)).assertActive(invitation.getCustomerId());
                 verify(creator, times(1)).create(invitation, userAccount);
                 verify(permissionsService, times(1)).assignPermissions(userAccount, expectedType.getUserAccountType());
                 verify(customerRepository, times(1)).findById(invitation.getCustomerId());
@@ -1427,24 +1436,6 @@ class InvitationServiceTest {
             }
 
             @Test
-            @DisplayName("deve aceitar o convite com o nome do customer null quando ele não for encontrado")
-            void shouldReturnNullCustomerNameWhenCustomerNotFound() {
-                when(customerRepository.findById(invitation.getCustomerId())).thenReturn(Optional.empty());
-
-                InvitationAcceptResponseDTO result = invitationService.acceptInvitation(invitation.getId(), expectedType, creator);
-
-                assertNull(result.customerName());
-
-                // a falta do nome não impede o aceite: o restante da resposta continua preenchido
-                assertEquals(invitation.getCustomerId(), result.customerId());
-                assertEquals(profileId, result.profileId());
-                assertEquals(issuedTokens.accessToken(), result.accessToken());
-                assertEquals(InvitationStatus.ACCEPTED, invitation.getInvitationStatus());
-
-                verify(customerRepository, times(1)).findById(invitation.getCustomerId());
-            }
-
-            @Test
             @DisplayName("deve aceitar o convite que expira exatamente no instante do aceite")
             void shouldAcceptInvitationExpiringExactlyNow() {
                 invitation.setExpiresAt(now);
@@ -1516,6 +1507,53 @@ class InvitationServiceTest {
 
                 verifyNoInteractions(creator, permissionsService, customerRepository, refreshTokenService, jwtTokenProvider, eventPublisher);
 
+            }
+
+            @Test
+            @DisplayName("deve propagar a exception quando o customer do convite não for encontrado")
+            void shouldPropagateCustomerNotFoundExceptionWhenCustomerDoesNotExist() {
+                CustomerNotFoundException customerNotFound = new CustomerNotFoundException("Customer não encontrado");
+
+                when(userAccountRepository.findByEmailForUpdate(userAccount.getEmail())).thenReturn(Optional.of(userAccount));
+                when(invitationRepository.findByIdAndInvitedUserAccountIdIgnoringTenant(invitation.getId(), userAccount.getId())).thenReturn(Optional.of(invitation));
+                doThrow(customerNotFound).when(customerAccessGuard).assertActive(invitation.getCustomerId());
+
+                CustomerNotFoundException ex = assertThrows(CustomerNotFoundException.class, () -> invitationService.acceptInvitation(invitation.getId(), TargetUserType.ADMINISTRATOR, creator));
+
+                assertSame(customerNotFound, ex);
+                assertEquals(InvitationStatus.PENDING, invitation.getInvitationStatus());
+
+                verifyNoMoreInteractions(userAccountRepository, invitationRepository);
+
+                verifyNoInteractions(creator, permissionsService, customerRepository, refreshTokenService, jwtTokenProvider, eventPublisher);
+            }
+
+            @Test
+            @DisplayName("deve bloquear o aceite quando o customer do convite estiver inativo")
+            void shouldThrowBusinessRuleExceptionWhenCustomerIsInactive() {
+                // convite e usuário válidos, para que apenas o customer inativo impeça o aceite
+                invitation.setTargetUserType(TargetUserType.ADMINISTRATOR);
+                userAccount.setUserAccountType(UserAccountType.UNASSIGNED);
+
+                BusinessRuleException customerDeactivated = new BusinessRuleException(BusinessErrorCode.CUSTOMER_DEACTIVATED, Map.of());
+
+                when(userAccountRepository.findByEmailForUpdate(userAccount.getEmail())).thenReturn(Optional.of(userAccount));
+                when(invitationRepository.findByIdAndInvitedUserAccountIdIgnoringTenant(invitation.getId(), userAccount.getId())).thenReturn(Optional.of(invitation));
+                doThrow(customerDeactivated).when(customerAccessGuard).assertActive(invitation.getCustomerId());
+
+                BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> invitationService.acceptInvitation(invitation.getId(), TargetUserType.ADMINISTRATOR, creator));
+
+                assertSame(customerDeactivated, ex);
+
+                // o convite continua pendente e o usuário permanece sem perfil
+                assertEquals(InvitationStatus.PENDING, invitation.getInvitationStatus());
+                assertNull(invitation.getRespondedAt());
+                assertEquals(UserAccountType.UNASSIGNED, userAccount.getUserAccountType());
+
+                verifyNoMoreInteractions(userAccountRepository, invitationRepository);
+
+                // nenhum perfil criado, sessão aberta, token emitido ou evento publicado
+                verifyNoInteractions(creator, permissionsService, customerRepository, refreshTokenService, jwtTokenProvider, eventPublisher);
             }
 
             @ParameterizedTest

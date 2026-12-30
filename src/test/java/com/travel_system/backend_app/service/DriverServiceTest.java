@@ -166,6 +166,8 @@ class DriverServiceTest {
                 ClientSector.PRIVATE_CLIENT,
                 "https://cdn.exemplo.com/customers/transuni-feira.png",
                 customerAddress,
+                null,
+                null,
                 false,
                 true,
                 LocalDate.now().minusDays(60),

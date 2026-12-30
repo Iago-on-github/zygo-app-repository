@@ -27,6 +27,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
@@ -61,7 +62,7 @@ class CustomerMembershipServiceTest {
         customerMembershipService = new CustomerMembershipService(
                 List.of(studentLeaveCustomerStrategy, driverLeaveCustomerStrategy),
                 userAccountRepository, permissionsService, refreshTokenService,
-                jwtTokenProvider, setupAuthenticationService
+                jwtTokenProvider, setupAuthenticationService, eventPublisher
         );
     }
 
@@ -83,6 +84,9 @@ class CustomerMembershipServiceTest {
     private JwtTokenProvider jwtTokenProvider;
     @Mock
     private SetupAuthenticationService setupAuthenticationService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private UserAccount userAccount;
 
@@ -120,7 +124,7 @@ class CustomerMembershipServiceTest {
                 assertEquals(result.refreshToken(), issuedTokens.refreshToken());
 
                 verify(userAccountRepository, times(1)).findByEmailForUpdate(userAccount.getEmail());
-                verify(driverLeaveCustomerStrategy, times(1)).supports(UserAccountType.DRIVER);
+                verify(driverLeaveCustomerStrategy, times(2)).supports(UserAccountType.DRIVER);
                 verify(driverLeaveCustomerStrategy, times(1)).validateLeave(userAccount);
                 verify(setupAuthenticationService, times(1)).consumeSensitiveOperationPermission(userAccount.getEmail(), SensitiveOperationType.LEAVE_CUSTOMER);
                 verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
@@ -128,7 +132,7 @@ class CustomerMembershipServiceTest {
                 verify(refreshTokenService, times(1)).startSession(userAccount.getId());
                 verify(jwtTokenProvider, times(1)).issueTokens(eq(userAccount.getId()), eq(List.of(unassignedPerm.getDescription())), isNull(), eq(refreshSession));
 
-                verify(studentLeaveCustomerStrategy, times(1)).supports(UserAccountType.DRIVER);
+                verify(studentLeaveCustomerStrategy, times(2)).supports(UserAccountType.DRIVER);
                 verifyNoMoreInteractions(studentLeaveCustomerStrategy);
 
                 assertEquals(UserAccountType.UNASSIGNED, userAccount.getUserAccountType());
