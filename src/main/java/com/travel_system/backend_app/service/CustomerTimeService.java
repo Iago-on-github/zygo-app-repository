@@ -22,16 +22,13 @@ import static com.travel_system.backend_app.infrastructure.TenantContext.getCurr
 public class CustomerTimeService {
     private final Logger log = LoggerFactory.getLogger(CustomerTimeService.class);
 
-    private final CustomerRepository customerRepository;
-
     private final CustomerZoneCache customerZoneCache;
 
     private final Clock clock;
 
     private static final ZoneId DEFAULT_ZONE = ZoneId.of("America/Sao_Paulo");
 
-    public CustomerTimeService(CustomerRepository customerRepository, CustomerZoneCache customerZoneCache, Clock clock) {
-        this.customerRepository = customerRepository;
+    public CustomerTimeService(CustomerZoneCache customerZoneCache, Clock clock) {
         this.customerZoneCache = customerZoneCache;
         this.clock = clock;
     }
