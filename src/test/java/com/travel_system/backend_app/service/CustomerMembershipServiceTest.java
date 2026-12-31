@@ -1,5 +1,6 @@
 package com.travel_system.backend_app.service;
 
+import com.travel_system.backend_app.events.ClearRestrictionCacheEvent;
 import com.travel_system.backend_app.exceptions.DomainValidationException;
 import com.travel_system.backend_app.exceptions.PermissionNotFoundException;
 import com.travel_system.backend_app.interfaces.LeaveCustomerStrategy;
@@ -7,6 +8,7 @@ import com.travel_system.backend_app.model.Permissions;
 import com.travel_system.backend_app.model.UserAccount;
 import com.travel_system.backend_app.model.dtos.security.AuthTokens;
 import com.travel_system.backend_app.model.enums.SensitiveOperationType;
+import com.travel_system.backend_app.model.enums.TokenRevokedReason;
 import com.travel_system.backend_app.model.enums.UserAccountType;
 import com.travel_system.backend_app.repository.UserAccountRepository;
 import com.travel_system.backend_app.security.JwtTokenProvider;
@@ -402,6 +404,200 @@ class CustomerMembershipServiceTest {
                 verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
 
                 verifyNoInteractions(refreshTokenService, jwtTokenProvider);
+            }
+        }
+    }
+
+    @Nested
+    class resetToUnassigned {
+        
+        @Nested
+        class successCases {
+
+            @Test
+            @DisplayName("deve desvincular usando a estratégia que suporta o atual tipo da conta")
+            void shouldUnlinkUsingStrategyThatSupportsCurrentAccountType() {
+                TokenRevokedReason revokedReason = TokenRevokedReason.CUSTOMER_LEAVE;
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+
+                customerMembershipService.resetToUnassigned(userAccount, revokedReason);
+
+                assertEquals(UserAccountType.UNASSIGNED, userAccount.getUserAccountType());
+
+                verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
+                verify(studentLeaveCustomerStrategy, never()).unlinkFromCustomer(any());
+                verify(permissionsService, times(1)).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+                verify(refreshTokenService, times(1)).revokeAllForUser(userAccount.getId(), revokedReason);
+            }
+
+            @Test
+            @DisplayName("deve resolver a strategy e desvincular antes de mudar o tipo da conta")
+            void shouldResolveStrategyBeforeChangingAccountType() {
+                TokenRevokedReason revokedReason = TokenRevokedReason.CUSTOMER_LEAVE;
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doAnswer(inv -> {
+                    UserAccount account = inv.getArgument(0);
+                    // no momento da desvinculação, a conta ainda deve ter o tipo original
+                    assertEquals(UserAccountType.DRIVER, account.getUserAccountType());
+                    return null;
+                }).when(driverLeaveCustomerStrategy).unlinkFromCustomer(userAccount);
+
+                customerMembershipService.resetToUnassigned(userAccount, revokedReason);
+
+                verify(driverLeaveCustomerStrategy, times(1)).supports(UserAccountType.DRIVER);
+                verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
+            }
+
+            @Test
+            void shouldAssignUnassignedPermissions() {
+                TokenRevokedReason revokedReason = TokenRevokedReason.CUSTOMER_LEAVE;
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doNothing().when(permissionsService).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+
+                customerMembershipService.resetToUnassigned(userAccount, revokedReason);
+
+                verify(permissionsService, times(1)).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+            }
+
+            @Test
+            void shouldChangeAccountTypeToUnassigned() {
+                TokenRevokedReason revokedReason = TokenRevokedReason.CUSTOMER_LEAVE;
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+
+                customerMembershipService.resetToUnassigned(userAccount, revokedReason);
+
+                assertEquals(UserAccountType.UNASSIGNED, userAccount.getUserAccountType());
+            }
+
+            @ParameterizedTest
+            @EnumSource(value = TokenRevokedReason.class, names = {"CUSTOMER_LEAVE", "CUSTOMER_DEACTIVATE"})
+            @DisplayName("garante que o valor recebido é repassado e não um fixo")
+            void shouldRevokeAllSessionsWithGivenReason(TokenRevokedReason revokedReason) {
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doNothing().when(refreshTokenService).revokeAllForUser(userAccount.getId(), revokedReason);
+
+                customerMembershipService.resetToUnassigned(userAccount, revokedReason);
+
+                verify(refreshTokenService, times(1)).revokeAllForUser(userAccount.getId(), revokedReason);
+            }
+
+            @Test
+            void shouldPublishClearRestrictionCacheEvent() {
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+
+                customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_DEACTIVATE);
+
+                ArgumentCaptor<ClearRestrictionCacheEvent> eventArgCaptor = ArgumentCaptor.forClass(ClearRestrictionCacheEvent.class);
+
+                verify(eventPublisher, times(1)).publishEvent(eventArgCaptor.capture());
+                ClearRestrictionCacheEvent eventValue = eventArgCaptor.getValue();
+
+                assertEquals(userAccount.getId(), eventValue.userAccountId());
+            }
+
+            @Test
+            @DisplayName("deve executar os componentes na ordem esperada")
+            void shouldExecuteStepsInExpectedOrder() {
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+
+                customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_DEACTIVATE);
+
+                InOrder inOrder = inOrder(driverLeaveCustomerStrategy, permissionsService, refreshTokenService, eventPublisher);
+
+                inOrder.verify(driverLeaveCustomerStrategy).unlinkFromCustomer(userAccount);
+                inOrder.verify(permissionsService).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+                inOrder.verify(refreshTokenService).revokeAllForUser(userAccount.getId(), TokenRevokedReason.CUSTOMER_DEACTIVATE);
+                inOrder.verify(eventPublisher).publishEvent(any(ClearRestrictionCacheEvent.class));
+                inOrder.verifyNoMoreInteractions();
+
+            }
+
+            @Test
+            void shouldUseFirstSupportingStrategyWhenMoreThanOneMatches() {
+                // a strategy de student é a primeira da lista montada no setUp
+                when(studentLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                // lenient porque a busca para na primeira compatível e este stub não chega a ser usado
+                lenient().when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+
+                customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_LEAVE);
+
+                verify(studentLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
+                verify(driverLeaveCustomerStrategy, never()).unlinkFromCustomer(any());
+            }
+        }
+
+        @Nested
+        class failureCases {
+
+            @ParameterizedTest
+            @EnumSource(value = UserAccountType.class, names = {"UNASSIGNED", "PLATFORM_ADMINISTRATOR"})
+            void shouldThrowDomainValidationExceptionWhenNoStrategySupportsAccountType(UserAccountType invalidType) {
+                String expectedErrMsg = "Operação indisponível para este tipo de conta";
+
+                userAccount.setUserAccountType(invalidType);
+
+                when(driverLeaveCustomerStrategy.supports(invalidType)).thenThrow(new DomainValidationException(expectedErrMsg));
+
+                DomainValidationException ex = assertThrows(DomainValidationException.class, () -> customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_LEAVE));
+
+                assertEquals(expectedErrMsg, ex.getMessage());
+
+                verifyNoMoreInteractions(driverLeaveCustomerStrategy);
+
+                verifyNoInteractions(permissionsService, refreshTokenService, eventPublisher);
+            }
+
+            @Test
+            void shouldPropagateExceptionWhenUnlinkFails() {
+                RuntimeException rte = new RuntimeException("Erro ao desvincular o usuário do customer");
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doThrow(rte).when(driverLeaveCustomerStrategy).unlinkFromCustomer(userAccount);
+
+                RuntimeException ex = assertThrows(RuntimeException.class, () -> customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_LEAVE));
+
+                assertSame(rte, ex);
+                assertEquals(UserAccountType.DRIVER, userAccount.getUserAccountType());
+
+                verifyNoInteractions(permissionsService, refreshTokenService, eventPublisher);
+            }
+
+            @Test
+            void shouldPropagateExceptionWhenPermissionAssignmentFails() {
+                PermissionNotFoundException pnf = new PermissionNotFoundException("Permissão não encontrada");
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doThrow(pnf).when(permissionsService).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+
+                PermissionNotFoundException ex = assertThrows(PermissionNotFoundException.class, () -> customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_LEAVE));
+
+                assertSame(pnf, ex);
+                assertEquals(UserAccountType.DRIVER, userAccount.getUserAccountType());
+
+                verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
+
+                verifyNoInteractions(refreshTokenService, eventPublisher);
+            }
+
+            @Test
+            void shouldPropagateExceptionWhenSessionRevocationFails() {
+                RuntimeException rte = new RuntimeException("Erro ao revogar as sessões do usuário");
+
+                when(driverLeaveCustomerStrategy.supports(UserAccountType.DRIVER)).thenReturn(true);
+                doThrow(rte).when(refreshTokenService).revokeAllForUser(userAccount.getId(), TokenRevokedReason.CUSTOMER_LEAVE);
+
+                RuntimeException ex = assertThrows(RuntimeException.class, () -> customerMembershipService.resetToUnassigned(userAccount, TokenRevokedReason.CUSTOMER_LEAVE));
+
+                assertSame(rte, ex);
+
+                verify(driverLeaveCustomerStrategy, times(1)).unlinkFromCustomer(userAccount);
+                verify(permissionsService, times(1)).assignPermissions(userAccount, UserAccountType.UNASSIGNED);
+
+                verifyNoInteractions(eventPublisher);
             }
         }
     }
