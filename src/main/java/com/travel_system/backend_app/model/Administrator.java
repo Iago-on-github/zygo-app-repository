@@ -30,7 +30,7 @@ public class Administrator extends BaseTenantEntity {
     private String name;
     private String lastName;
     private String telephone;
-    @OneToOne(cascade = CascadeType.ALL)
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "address_id")
     private Address address;
     private String profilePicture;
