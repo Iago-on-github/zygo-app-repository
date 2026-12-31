@@ -29,13 +29,11 @@ public class AdministratorLeaveCustomerStrategy implements LeaveCustomerStrategy
     private final InvitationRepository invitationRepository;
 
     private final CustomerTimeService customerTimeService;
-    private final InvitationService invitationService;
 
-    public AdministratorLeaveCustomerStrategy(AdministratorRepository administratorRepository, InvitationRepository invitationRepository, CustomerTimeService customerTimeService, InvitationService invitationService) {
+    public AdministratorLeaveCustomerStrategy(AdministratorRepository administratorRepository, InvitationRepository invitationRepository, CustomerTimeService customerTimeService) {
         this.administratorRepository = administratorRepository;
         this.invitationRepository = invitationRepository;
         this.customerTimeService = customerTimeService;
-        this.invitationService = invitationService;
     }
 
     @Override
