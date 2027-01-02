@@ -37,7 +37,7 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
     private static final List<TravelStatus> BLOCKING_STATUSES = List.of(TravelStatus.SCHEDULED, TravelStatus.PENDING, TravelStatus.TRAVELLING);
 
-    public DriverLeaveCustomerStrategy(DriverRepository driverRepository, SetupAuthenticationService setupAuthenticationService, TravelRepository travelRepository, CnhRepository cnhRepository, CustomerTimeService customerTimeService, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, ApplicationEventPublisher eventPublisher) {
+    public DriverLeaveCustomerStrategy(DriverRepository driverRepository, TravelRepository travelRepository, CnhRepository cnhRepository, CustomerTimeService customerTimeService, RegistrationDataCleanupService registrationDataCleanupService, HealthDataCleanupService healthDataCleanupService, ApplicationEventPublisher eventPublisher) {
         this.driverRepository = driverRepository;
         this.travelRepository = travelRepository;
         this.cnhRepository = cnhRepository;
@@ -86,10 +86,6 @@ public class DriverLeaveCustomerStrategy implements LeaveCustomerStrategy {
 
         // publica evento para limpar cache remanescente de registro
         eventPublisher.publishEvent(new StatusCacheInvalidationEvent(driver.getCustomerId(), new OwnerBuilt(OwnerType.DRIVER, driver.getId())));
-
-        // publica evento para limpar cache de restrições
-        eventPublisher.publishEvent(new ClearRestrictionCacheEvent(account.getId()));
-
     }
 
     private Driver findDriver(String email) {
